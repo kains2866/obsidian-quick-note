@@ -86,6 +86,26 @@ describe('content helpers', () => {
       document.body.removeChild(p);
     });
 
+    it('ignores cached selection after the page changes its URL in another world', async () => {
+      const navigate = window.history.pushState.bind(window.history);
+      const { getPageInfo } = await loadContent();
+      document.body.innerHTML = '<p>Previous page quotation</p>';
+      const range = document.createRange();
+      range.selectNodeContents(document.body.firstChild!);
+      const selection = window.getSelection();
+      selection?.addRange(range);
+      document.dispatchEvent(new Event('selectionchange'));
+      selection?.removeAllRanges();
+      expect(getPageInfo().selectedText).toBe('Previous page quotation');
+
+      navigate({}, '', '/next-page');
+
+      const info = getPageInfo();
+      expect(info.url).toContain('/next-page');
+      expect(info.selectedText).toBe('');
+      expect(info.selectedContent).toBe('');
+    });
+
     it('clears cached selection after a left-click clears the selection', async () => {
       const { getPageInfo } = await loadContent();
       const p = document.createElement('p');
