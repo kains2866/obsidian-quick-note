@@ -1,3 +1,7 @@
+/// <reference types="vite/client" />
+import organizerSkill from '../../skills/quick-note-organizer/SKILL.md?raw';
+import agents from '../../bridge/agents.json';
+import { installBridge } from './install-bridge.js';
 import { getSettings, setSettings } from '../shared/storage.js';
 import {
   DEFAULT_SETTINGS,
@@ -216,6 +220,9 @@ export async function loadSettings(): Promise<void> {
   const settings = await getSettings();
   applyTheme(settings.theme);
   $('vault-name').value = settings.vaultName;
+  $('ai-plugin').value = settings.aiPlugin;
+  $('ai-action').value = settings.aiAction;
+  updateAgentHint();
   $('base-folder').value = settings.baseFolder;
   $('date-template').value = settings.dateSubfolderTemplate;
   $('date-format').value = settings.dateFormat;
@@ -270,6 +277,8 @@ export function readSettings(): ExtensionSettings {
 
   return {
     vaultName: $('vault-name').value.trim(),
+    aiPlugin: selectedAgent(),
+    aiAction: $('ai-action').value === 'organize' ? 'organize' : 'preview',
     baseFolder: $('base-folder').value.trim(),
     dateSubfolderTemplate: $('date-template').value.trim(),
     dateFormat,
@@ -395,8 +404,69 @@ window.addEventListener('beforeunload', (event) => {
   event.returnValue = t('unsavedChangesWarning');
 });
 
+function selectedAgent(): ExtensionSettings['aiPlugin'] {
+  const value = $('ai-plugin').value;
+  return Object.hasOwn(agents, value) ? value as keyof typeof agents : 'off';
+}
+
+function updateAgentHint() {
+  const hint = document.getElementById('agent-capability');
+  const agent = selectedAgent();
+  if (hint) hint.textContent = agent === 'off' ? '' : t(`agent-${agent}`);
+}
+
+function setupBridge() {
+  const select = document.querySelector<HTMLSelectElement>('#ai-plugin');
+  if (!select) return;
+  for (const [id, name] of Object.entries(agents)) select.add(new Option(name, id));
+  select.addEventListener('change', updateAgentHint);
+  const button = document.querySelector<HTMLButtonElement>('#install-bridge');
+  const status = document.getElementById('bridge-status');
+  if (!button || !status) return;
+  $('vault-name').addEventListener('input', () => { status.textContent = ''; });
+  button.addEventListener('click', async () => {
+    const name = $('vault-name').value.trim();
+    if (!name) { status.textContent = t('pleaseSetVaultName'); return; }
+    if (!window.showDirectoryPicker) { status.textContent = t('bridgeUnsupported'); return; }
+    button.disabled = true;
+    status.textContent = '';
+    try {
+      const root = await window.showDirectoryPicker({ mode: 'readwrite' });
+      const installed = await installBridge(root, name);
+      status.textContent = t(installed ? 'bridgeInstalled' : 'bridgeCurrent', { vault: name });
+    } catch (error) {
+      status.textContent = error instanceof DOMException
+        ? t(error.name === 'AbortError' ? 'bridgeCancelled' : 'bridgeFailed')
+        : error instanceof Error ? error.message : t('bridgeFailed');
+    } finally { button.disabled = false; }
+  });
+}
+
+function setupOrganizer(): void {
+  const field = document.querySelector<HTMLTextAreaElement>('#organizer-prompt');
+  const download = document.querySelector<HTMLAnchorElement>('#download-organizer');
+  const status = document.getElementById('organizer-status');
+  if (!field || !download || !status) return;
+
+  field.value = `${t('organizerRequest')}\n\nnpx skills@1.12.1 add ${GITHUB_REPO_URL} --skill quick-note-organizer --global --no-telemetry`;
+  download.href = `data:text/markdown;charset=utf-8,${encodeURIComponent(organizerSkill)}`;
+  document.getElementById('copy-organizer')?.addEventListener('click', async () => {
+    status.textContent = '';
+    try {
+      await navigator.clipboard.writeText(field.value);
+      status.textContent = t('organizerCopied');
+    } catch {
+      field.focus();
+      field.select();
+      status.textContent = t('organizerManual');
+    }
+  });
+}
+
 localizePage();
 localizePlaceholders();
+setupOrganizer();
+setupBridge();
 // Render an initial preview and theme label immediately using the default
 // form values, then refresh once stored settings are loaded.
 renderThemeButton(DEFAULT_SETTINGS.theme);

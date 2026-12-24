@@ -1,5 +1,6 @@
 import { getSettings, getDraft, setDraft, clearDraft, getLastHandoff, setLastHandoff } from '../shared/storage.js';
 import { DEFAULT_DRAFT, EXTENSION_NAME } from '../shared/constants.js';
+import agents from '../../bridge/agents.json';
 import { mergeSelectedText, normalizeParagraphSpacing } from '../shared/draft-utils.js';
 import { applyTheme } from '../shared/theme-utils.js';
 import {
@@ -53,6 +54,7 @@ const targetFolderInput = document.getElementById('target-folder-input') as HTML
 const targetFilenameInput = document.getElementById('target-filename-input') as HTMLInputElement;
 const charCountEl = document.getElementById('char-count') as HTMLSpanElement;
 const saveBtn = document.getElementById('save-btn') as HTMLButtonElement;
+const sendToAgent = document.querySelector<HTMLInputElement>('#send-to-agent')!;
 const downloadBtn = document.getElementById('download-btn') as HTMLButtonElement;
 const downloadBackupBtn = document.getElementById('download-backup-btn') as HTMLButtonElement;
 const statusEl = document.getElementById('status') as HTMLDivElement;
@@ -119,6 +121,12 @@ export async function init(): Promise<void> {
     getLastHandoff().catch(() => undefined),
   ]);
   settings = storedSettings;
+  const enabled = Object.hasOwn(agents, settings.aiPlugin);
+  document.getElementById('ai-handoff')!.hidden = !enabled;
+  if (enabled && settings.aiPlugin !== 'off') {
+    document.getElementById('agent-label')!.textContent = t('aiSave', { agent: agents[settings.aiPlugin] });
+  }
+  sendToAgent.checked = false;
   applyTheme(settings.theme);
   localizePage();
   localizePlaceholders();
@@ -535,11 +543,25 @@ async function triggerFallback(note: MarkdownNote, error: string): Promise<void>
   }
 }
 
+async function buildAgentHandoff(vault: string, path: string, content: string, action: 'organize' | 'preview', agent: keyof typeof agents) {
+  const note = path.replace(/^\//, '');
+  const issued = Date.now();
+  const bytes = new TextEncoder().encode(JSON.stringify([note, agent, action, issued, content.replace(/\r\n/g, '\n')]));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+  const params = new URLSearchParams({ vault, note, hash, task: action, agent });
+  return {
+    callback: `obsidian://quick-note-organize?${params.toString().replace(/\+/g, '%20')}`,
+    content: `${content}\n\n<!-- quick-note-bridge:v2:${agent}:${action}:${issued}:${hash} -->`,
+  };
+}
+
 export function buildObsidianUrl(
   vault: string,
   file: string,
   useClipboard: boolean,
   content: string,
+  callback?: string,
 ): string {
   let url = `obsidian://new?file=${encodeURIComponent(file)}`;
   if (vault) {
@@ -550,6 +572,7 @@ export function buildObsidianUrl(
   } else {
     url += `&content=${encodeURIComponent(content)}`;
   }
+  if (callback) url += `&x-success=${encodeURIComponent(callback)}`;
   return url;
 }
 
@@ -595,8 +618,12 @@ export async function handleSave(): Promise<void> {
     try {
       await setLastHandoff(note);
       downloadBackupBtn.hidden = false;
-      const clipboardSuccess = await copyToClipboard(tabId, note.content);
-      const obsidianUrl = buildObsidianUrl(settings.vaultName, path.replace(/\.md$/, ''), clipboardSuccess, note.content);
+      const handoff = settings.aiPlugin !== 'off' && Object.hasOwn(agents, settings.aiPlugin) && sendToAgent.checked
+        ? await buildAgentHandoff(settings.vaultName, path, note.content, settings.aiAction, settings.aiPlugin)
+        : undefined;
+      const content = handoff?.content ?? note.content;
+      const clipboardSuccess = await copyToClipboard(tabId, content);
+      const obsidianUrl = buildObsidianUrl(settings.vaultName, path.replace(/\.md$/, ''), clipboardSuccess, content, handoff?.callback);
       const result = await chrome.runtime.sendMessage({ type: 'OPEN_OBSIDIAN_URL', tabId, url: obsidianUrl });
       if (!result?.ok) throw new Error(result?.error ?? t('unknownError'));
     } catch (error) {
@@ -605,6 +632,7 @@ export async function handleSave(): Promise<void> {
     }
 
     setStatus(t('sentToObsidian'));
+    sendToAgent.checked = false;
     if (draft !== submittedDraft) return;
 
     const cleared = await clearDraft(tabId).then(() => true, () => false);

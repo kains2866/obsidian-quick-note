@@ -27,6 +27,32 @@ Chrome 浏览器扩展：点击工具栏图标，快速记录 Markdown 笔记并
 - 可临时覆盖目标文件夹和文件名
 - 离开设置页时若未保存会弹出确认提示
 
+## 使用 Obsidian 的 AI 插件（桌面版，可选）
+
+1. 在扩展设置中填写仓库文件夹名称，选择已配置的 AI 插件及处理方式，保存设置。
+2. 在桌面版 Chrome 或 Edge 中点击「选择仓库并安装或更新」，选中仓库根目录并允许写入。扩展仅写入 `.obsidian/plugins/quick-note-bridge/` 中的 `manifest.json` 和 `main.js`，不保留目录句柄。使用默认 `.obsidian` 配置目录。旧预览版用户也请更新。
+3. 重载 Obsidian，在社区插件中启用 Quick Note Bridge 和目标 AI 插件。扩展不会自动启用插件。若 Claudian 提供插件 API 开关，开启前请检查全部已启用插件是否可信。
+4. 在速记窗口勾选保存后交给 AI，在 Obsidian 中核对笔记、指令及目标。模型可能读取笔记并将其发送至服务商。预览通过提示词要求只读，需要严格限制时请选择只读会话。
+
+| 插件 | 交接方式 |
+| --- | --- |
+| [Claudian](https://github.com/YishenTu/claudian/blob/main/docs/plugin-api.md) | 选择空闲会话发送，支持 `openDraft` 的版本也可新建草稿 |
+| [Copilot](https://github.com/logancyang/obsidian-copilot) | 在已配置的 Agent 模式下新建草稿 |
+| [Agent Client](https://github.com/rait-09/obsidian-agent-client) | 默认 Agent 在新标签页预填指令 |
+| [Gemini Scribe](https://github.com/allenhutchison/obsidian-gemini) | 确认后向当前会话发送，需先处理已有草稿或附件 |
+| [Codex Panel](https://github.com/murashit/codex-panel) | 复制指令并调用打开面板命令，需自行粘贴发送 |
+
+普通保存保持原样。勾选时扩展附加临时 HTML 注释，包含目标插件、动作、时间和校验值。组件在 `x-success` 回调或新笔记打开时核对路径和正文，匹配后移除注释并弹出确认框。组件缺失、文件改名、内容变化或超过两分钟时注释可能保留。请核对笔记，可手动移除末尾的 `quick-note-bridge:v2` 注释并在命令面板运行对应的 Quick Note Bridge 命令，无需重复保存。最近一次发送的备份不含临时注释。第三方插件接口可能随版本变化，缺少接口时可以从确认框手动复制指令。
+
+## 使用自己的 AI 整理速记（可选）
+
+在扩展设置的「用自己的 AI 整理速记」中点击「复制安装指令」，粘贴到能运行命令的 Agent。指令使用 `npx` 从项目的 GitHub 默认分支安装到当前客户端的用户级技能目录。若远程版本尚未发布或本机没有 Node.js，点击「下载 SKILL.md」，将文件交给 Agent 安装为 [quick-note-organizer](skills/quick-note-organizer/SKILL.md)。例如，Claude Code 的个人技能路径为 `~/.claude/skills/quick-note-organizer/SKILL.md`。在目标仓库打开新会话，授予所需的笔记访问权限，试试以下请求。
+
+- `预览整理「速记/缓存策略.md」，保留原文，先别写入。`
+- `整理「速记/本周」里的旧摘录，先列出候选文件让我确认。`
+
+Skill 按仓库规范追加摘要、标签建议和已核实的双链。仅能读取笔记时会返回预览。笔记可能由客户端发送给其模型服务商，请先检查隐私设置。已有笔记可直接按路径指定。
+
 ## 前置条件
 
 - 安装 Obsidian 桌面版。

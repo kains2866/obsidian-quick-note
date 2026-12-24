@@ -6,6 +6,32 @@ A Chrome extension to quickly capture Markdown notes from any web page and save 
 
 > The legacy version (based on Local REST API) is backed up at: `obsidian-quick-note (old)/`
 
+## Review notes with Obsidian AI plugins (optional, desktop only)
+
+1. Enter your vault folder name in extension settings, choose the configured AI plugin and action, then save settings.
+2. In desktop Chrome or Edge, click **Select vault and install or update**, select the vault root and allow writes. The extension writes only `main.js` and `manifest.json` in `.obsidian/plugins/quick-note-bridge/` and does not store the directory handle. This requires the default `.obsidian` configuration directory. Update previous preview installations here too.
+3. Reload Obsidian and enable Quick Note Bridge and your AI plugin in Community plugins. The extension never enables plugins automatically. If Claudian offers a plugin API toggle, review all enabled plugins before granting access.
+4. Opt in for each clipping. Check the path, prompt and destination in Obsidian. Your model provider may receive the note. Preview requests read-only behavior through the prompt. Use a read-only session to enforce it.
+
+| Plugin | Handoff |
+| --- | --- |
+| [Claudian](https://github.com/YishenTu/claudian/blob/main/docs/plugin-api.md) | Choose an idle session or open a new draft if `openDraft` is available. |
+| [Copilot](https://github.com/logancyang/obsidian-copilot) | Prefill a new draft in configured Agent mode. |
+| [Agent Client](https://github.com/rait-09/obsidian-agent-client) | Prefill a new tab with the default agent. |
+| [Gemini Scribe](https://github.com/allenhutchison/obsidian-gemini) | Send to the current session after confirmation. Finish existing drafts and attachments first. |
+| [Codex Panel](https://github.com/murashit/codex-panel) | Copy the prompt and open the panel. Paste to send. |
+
+Ordinary saves are unchanged. Opting in adds a temporary HTML comment with the target plugin, action, timestamp and checksum. The bridge checks the path and contents on `x-success` or when a new note opens. It removes matching markers before prompting. If the bridge is missing, the file changes, or two minutes pass, the marker may remain. Check the note, remove the trailing `quick-note-bridge:v2` comment if needed and run the corresponding Quick Note Bridge command without saving another copy. The extension backup excludes the marker. Third-party interfaces may change across versions. Copy the prompt manually from the review if an interface is unavailable.
+
+## Organize clippings with your own AI (optional)
+
+In extension settings, go to **Organize notes with your AI** and select **Copy install request**. Paste it into an agent that can run commands. It uses `npx` to install the skill from the default GitHub branch for the current agent at user scope. If the skill is not published yet or Node.js is unavailable, select **Download SKILL.md** and ask your agent to install it as [quick-note-organizer](skills/quick-note-organizer/SKILL.md). For Claude Code, the file should be at `~/.claude/skills/quick-note-organizer/SKILL.md`. Start a new session in the intended vault, grant the necessary access, and try either request.
+
+- `Preview how you would organize Inbox/Caching.md. Leave the file unchanged.`
+- `Organize old clippings in Inbox/This Week. List the files for confirmation first.`
+
+The skill follows vault conventions and appends a summary, suggested tags and verified links while preserving the original. Read-only access gives you a preview. Check your client's privacy settings as it may send notes to its model provider. Existing notes work by path.
+
 ## Features
 
 - One-click save of Markdown notes to Obsidian

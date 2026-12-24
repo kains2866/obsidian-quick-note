@@ -1,6 +1,6 @@
 {
   "name": "obsidian-quick-note",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,6 +13,7 @@
   "devDependencies": {
     "@crxjs/vite-plugin": "^2.0.0-beta.23",
     "@types/chrome": "^0.0.268",
+    "@types/wicg-file-system-access": "^2023.10.7",
     "@vitest/coverage-v8": "^1.5.0",
     "jsdom": "^24.0.0",
     "typescript": "^5.4.0",
