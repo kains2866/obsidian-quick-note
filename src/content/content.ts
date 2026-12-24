@@ -8,6 +8,7 @@
  * @see https://github.com/kepano/defuddle
  */
 import type { PageInfo, VideoProgress } from '../shared/types.js';
+import { normalizeParagraphSpacing } from '../shared/draft-utils.js';
 import { findPlatformRule, cleanVideoTitle } from '../shared/video-platforms.config.js';
 
 function getMetaContent(selector: string): string {
@@ -447,9 +448,7 @@ function getHostname(): string {
 }
 
 // Only treat semantic block elements as block-level for Markdown conversion.
-// Generic containers such as <div>, <section>, <article> are intentionally
-// excluded to avoid producing excessive blank lines when sites nest wrappers
-// around paragraphs (common in comment sections and component-based UIs).
+// Paragraphs request a blank line. Layout wrappers only request a line break.
 const BLOCK_TAGS = new Set([
   'BLOCKQUOTE',
   'DD',
@@ -462,16 +461,13 @@ const BLOCK_TAGS = new Set([
   'H5',
   'H6',
   'HR',
-  'LI',
   'P',
   'PRE',
   'TD',
   'TH',
 ]);
 
-function isBlockElement(el: Element): boolean {
-  return BLOCK_TAGS.has(el.tagName);
-}
+const LINE_TAGS = new Set(['DIV', 'SECTION', 'ARTICLE', 'MAIN', 'UL', 'OL', 'LI']);
 
 function getImageSource(img: HTMLImageElement): string {
   return (
@@ -586,53 +582,166 @@ export function extractVideoProgress(): VideoProgress | null {
   };
 }
 
-function nodeToMarkdown(node: Node): string {
-  if (node.nodeType === Node.TEXT_NODE) {
-    return node.textContent || '';
+function renderSelection(root: ParentNode, includeImages = true): string {
+  let result = '';
+  let breaks = 0;
+  let space = false;
+
+  // Defer separators until visible content arrives so nested wrappers and
+  // source indentation never multiply the gap between adjacent paragraphs.
+  function append(value: string): void {
+    if (!value) return;
+    if (result) result += breaks ? '\n'.repeat(breaks) : space ? ' ' : '';
+    result += value;
+    breaks = 0;
+    space = false;
   }
 
-  if (node.nodeType === Node.ELEMENT_NODE) {
-    const el = node as Element;
-
-    if (el.tagName === 'BR') {
-      return '\n';
+  function visit(node: Node): void {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = (node.textContent ?? '').replace(/[ \t\r\n\f\u00a0]+/g, ' ');
+      if (text.startsWith(' ')) space = true;
+      append(text.replace(/^ | $/g, ''));
+      if (text.endsWith(' ')) space = true;
+      return;
     }
-
-    if (el.tagName === 'IMG') {
-      const img = el as HTMLImageElement;
-      if (!isVisibleImage(img)) return '';
-      const src = resolveImageUrl(getImageSource(img));
-      const alt = img.alt || '';
-      return src ? `![${alt}](${src})` : '';
+    if (!(node instanceof Element)) return;
+    const tag = node.tagName;
+    if (tag === 'BR') {
+      breaks = Math.min(2, breaks + 1);
+      return;
     }
-
-    const children = Array.from(el.childNodes)
-      .map(nodeToMarkdown)
-      .join('');
-
-    if (isBlockElement(el)) {
-      const trimmed = children.trim();
-      return trimmed ? `\n\n${trimmed}\n\n` : '\n\n';
+    if (node instanceof HTMLImageElement) {
+      if (!includeImages) return;
+      const src = isVisibleImage(node) && resolveImageUrl(getImageSource(node));
+      if (src) append(`![${node.alt}](${src})`);
+      return;
     }
-
-    return children;
+    const gap = BLOCK_TAGS.has(tag) ? 2 : LINE_TAGS.has(tag) ? 1 : 0;
+    breaks = Math.max(breaks, gap);
+    if (tag === 'PRE') {
+      append((node.textContent ?? '').replace(/^\n+|\n+$/g, ''));
+    } else if (tag === 'LI') {
+      const list = node.parentElement;
+      const marker = list instanceof HTMLOListElement
+        ? `${list.start + Array.from(list.children).indexOf(node)}. ` : '- ';
+      const item = renderSelection(node, includeImages);
+      if (item) append(marker + item.replace(/\n(?=.)/g, '\n' + ' '.repeat(marker.length)));
+    } else {
+      node.childNodes.forEach(visit);
+    }
+    breaks = Math.max(breaks, gap);
   }
 
-  return '';
+  root.childNodes.forEach(visit);
+  return result;
 }
 
 export function fragmentToMarkdown(fragment: DocumentFragment): string {
-  const result = Array.from(fragment.childNodes)
-    .map(nodeToMarkdown)
-    .join('');
-  return result.replace(/\n{3,}/g, '\n\n').trim();
+  return renderSelection(fragment);
+}
+
+// A DOM Range cannot span two trees. Ask for the selection projected onto
+// each encountered root, then clip that tree before following slots/hosts.
+function selectionRange(selection: Selection, roots: ShadowRoot[]): Range {
+  const root = roots.at(-1);
+  const bounds = selection.getComposedRanges?.({ shadowRoots: roots })[0];
+  if (!root && !bounds) return selection.getRangeAt(0);
+  const range = document.createRange();
+  const tree = root ?? document;
+  range.selectNodeContents(tree);
+  if (bounds?.startContainer.getRootNode() === tree) range.setStart(bounds.startContainer, bounds.startOffset);
+  if (bounds?.endContainer.getRootNode() === tree) range.setEnd(bounds.endContainer, bounds.endOffset);
+  return range;
+}
+
+function selectedFragment(
+  selection: Selection, range: Range, roots: ShadowRoot[], state: { crossed: boolean },
+): DocumentFragment {
+  const fragment = document.createDocumentFragment();
+  if (range.collapsed) return fragment;
+  const ancestor = range.commonAncestorContainer;
+  const element = ancestor instanceof Element ? ancestor : ancestor.parentElement;
+  if (roots.length && element?.closest('pre')) {
+    const pre = document.createElement('pre');
+    pre.textContent = range.toString();
+    fragment.append(pre);
+    return fragment;
+  }
+  if (ancestor.nodeType === Node.TEXT_NODE) return range.cloneContents();
+
+  function copy(node: Node, parent: ParentNode, assigned = false): void {
+    if (!assigned && !range.intersectsNode(node)) return;
+    if (node instanceof Text) {
+      const start = node === range.startContainer ? range.startOffset : 0;
+      const end = node === range.endContainer ? range.endOffset : node.length;
+      parent.append(node.data.slice(start, end));
+      return;
+    }
+    if (!(node instanceof Element) || node.matches('script,style,noscript,template,[hidden],input,textarea,select')) return;
+    const shadow = node instanceof HTMLElement && !node.matches('video,audio,button')
+      ? node.shadowRoot ?? chrome.dom?.openOrClosedShadowRoot?.(node) : null;
+    if ((roots.length || shadow) && getComputedStyle(node).display === 'none') return;
+    if (node instanceof HTMLSlotElement) {
+      node.assignedNodes({ flatten: true }).forEach(child => copy(child, parent, true));
+      return;
+    }
+    const clone = node.cloneNode(false) as Element;
+    parent.append(clone);
+    if (shadow && !node.contains(range.startContainer) && !node.contains(range.endContainer)) {
+      state.crossed = true;
+      const path = [...roots, shadow];
+      clone.append(selectedFragment(selection, selectionRange(selection, path), path, state));
+    } else {
+      node.childNodes.forEach(child => copy(child, clone, assigned));
+    }
+  }
+
+  ancestor.childNodes.forEach(node => copy(node, fragment));
+  return fragment;
+}
+
+function readSelection(selection: Selection): { text: string; content: string } {
+  const range = selectionRange(selection, []);
+  const ancestor = range.commonAncestorContainer;
+  const container = ancestor instanceof Element ? ancestor : ancestor.parentElement;
+  const text = selection.toString();
+  if (container?.closest('pre')) return { text, content: range.toString() };
+  const state = { crossed: false };
+  const fragment = selectedFragment(selection, range, [], state);
+  if (container && fragment.childElementCount === 0) {
+    const whiteSpace = getComputedStyle(container).whiteSpace;
+    if (whiteSpace === 'pre') return { text, content: range.toString() };
+    if (['pre-wrap', 'pre-line', 'break-spaces'].includes(whiteSpace)) {
+      return { text, content: normalizeParagraphSpacing(range.toString()) };
+    }
+  }
+  if (container instanceof HTMLOListElement && fragment.querySelector('li')) {
+    const list = container.cloneNode(false) as HTMLOListElement;
+    list.append(fragment);
+    fragment.append(list);
+  }
+  const content = fragmentToMarkdown(fragment);
+  return { text: state.crossed ? renderSelection(fragment, false) : text, content };
+}
+
+function activeRangeSelection(): Selection | undefined {
+  const selection = window.getSelection();
+  if (!selection?.rangeCount) return;
+  // Chromium can report isCollapsed for a selection across different trees.
+  if (selection.isCollapsed && (selection.getComposedRanges?.()[0]?.collapsed ?? true)) return;
+  return selection;
+}
+
+function liveSelection(): { text: string; content: string } | undefined {
+  const selection = activeRangeSelection();
+  if (!selection) return;
+  const result = readSelection(selection);
+  if (result.text || result.content) return result;
 }
 
 export function extractSelectedContent(selection: Selection | null): string {
-  if (!selection || selection.rangeCount === 0) return '';
-  const range = selection.getRangeAt(0);
-  const fragment = range.cloneContents();
-  return fragmentToMarkdown(fragment);
+  return selection?.rangeCount ? readSelection(selection).content : '';
 }
 
 // Chrome clears the page selection when the user opens the extension popup via
@@ -645,22 +754,12 @@ function clearCachedSelection(): void {
 }
 
 function updateCachedSelection(): void {
-  const selection = window.getSelection();
-  const text = selection?.toString() ?? '';
-  if (text) {
-    cachedSelection = {
-      url: window.location.href,
-      text,
-      content: extractSelectedContent(selection),
-    };
-  }
+  const selected = liveSelection();
+  if (selected) cachedSelection = { url: window.location.href, ...selected };
 }
 
 function clearCachedSelectionIfEmpty(): void {
-  const selection = window.getSelection();
-  if (!selection || selection.toString() === '') {
-    clearCachedSelection();
-  }
+  if (!activeRangeSelection()) clearCachedSelection();
 }
 
 document.addEventListener('selectionchange', updateCachedSelection);
@@ -761,14 +860,13 @@ function getBestTitle(): string {
 
 export function getPageInfo(): PageInfo {
   const url = window.location.href;
-  const selection = window.getSelection();
-  const currentText = selection?.toString() ?? '';
 
   // A page can change its URL via History API calls in the main world.
   if (cachedSelection && cachedSelection.url !== url) clearCachedSelection();
 
-  const selectedText = currentText || cachedSelection?.text || '';
-  const selectedContent = currentText ? extractSelectedContent(selection) : cachedSelection?.content ?? '';
+  const selected = liveSelection() ?? cachedSelection;
+  const selectedText = selected?.text ?? '';
+  const selectedContent = selected?.content ?? '';
 
   return {
     url,

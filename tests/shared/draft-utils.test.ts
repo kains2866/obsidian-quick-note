@@ -1,7 +1,22 @@
 import { describe, it, expect } from 'vitest';
-import { mergeSelectedText } from '../../src/shared/draft-utils.js';
+import { mergeSelectedText, normalizeParagraphSpacing } from '../../src/shared/draft-utils.js';
+
+it('keeps Markdown fences, indented code and inline spaces intact', () => {
+  const text = '~~~ts\nfoo\n\n\nbar\n~~~\n\n    a\n\n\n    b';
+  expect(normalizeParagraphSpacing(text)).toBe(text);
+  expect(normalizeParagraphSpacing('   ')).toBe('   ');
+  expect(mergeSelectedText('', '  a\n    b')).toBe('  a\n    b');
+});
 
 describe('mergeSelectedText', () => {
+  it('reuses existing trailing blank lines and preserves the draft itself', () => {
+    expect(mergeSelectedText('a\n\n\nb\n\n', 'c')).toBe('a\n\n\nb\n\nc');
+  });
+
+  it('keeps the first line of indented code aligned', () => {
+    expect(mergeSelectedText('', '    one\n    two')).toBe('    one\n    two');
+  });
+
   it('returns draft content when selected text is empty', () => {
     expect(mergeSelectedText('existing draft', '')).toBe('existing draft');
   });

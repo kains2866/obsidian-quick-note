@@ -1,6 +1,6 @@
 import { getSettings, getDraft, setDraft, clearDraft, getLastHandoff, setLastHandoff } from '../shared/storage.js';
 import { DEFAULT_DRAFT, EXTENSION_NAME } from '../shared/constants.js';
-import { mergeSelectedText } from '../shared/draft-utils.js';
+import { mergeSelectedText, normalizeParagraphSpacing } from '../shared/draft-utils.js';
 import { applyTheme } from '../shared/theme-utils.js';
 import {
   renderTemplate,
@@ -153,11 +153,12 @@ export async function init(): Promise<void> {
     draft = appendVideoProgressToDraft(draft, pageInfo.videoProgress, pageInfo.url);
   }
 
-  const selectedText = settings.includeSelectedText
-    ? (settings.preserveImagesInSelection
-        ? (pageInfo.selectedContent ?? pageInfo.selectedText)
-        : pageInfo.selectedText)
-    : '';
+  let selectedText = '';
+  if (settings.includeSelectedText) {
+    selectedText = settings.preserveImagesInSelection && pageInfo.selectedContent?.trim()
+      ? pageInfo.selectedContent
+      : normalizeParagraphSpacing(pageInfo.selectedText);
+  }
   editor.value = mergeSelectedText(draft.content, selectedText);
   toggleTitle.checked = draft.includeTitle;
   toggleUrl.checked = draft.includeTitle ? false : draft.includeUrl;
@@ -167,6 +168,7 @@ export async function init(): Promise<void> {
   updateTargetPath();
   updateCharCount();
   autoResizeTextarea();
+  initializeSelectedTags();
   renderFrontmatter();
   renderTagBar();
   saveBtn.disabled = false;
@@ -199,6 +201,7 @@ export function getCurrentDraft(): Draft {
     targetFilename: draft.targetFilename,
     frontmatterOverrides: draft.frontmatterOverrides,
     selectedTags: draft.selectedTags,
+    excludedDomainTags: draft.excludedDomainTags,
     tempTags: draft.tempTags,
     lastVideoProgress: draft.lastVideoProgress,
   };
@@ -299,8 +302,10 @@ function getAllAvailableTags(): string[] {
 function initializeSelectedTags(): void {
   const selected = new Set(draft.selectedTags ?? []);
 
-  // Domain rules are always enforced so tag changes take effect on the next popup open.
-  getMatchingDomainTags().forEach((tag) => selected.add(tag));
+  // Apply new rules without undoing explicit choices in this draft.
+  for (const tag of getMatchingDomainTags()) {
+    if (!draft.excludedDomainTags?.includes(tag)) selected.add(tag);
+  }
 
   // The first global tag is only used as an initial default when no prior selection exists.
   if (draft.selectedTags === undefined && settings.autoSelectFirstTag) {
@@ -319,7 +324,6 @@ export function renderTagBar(): void {
   }
   tagBar.style.display = 'flex';
 
-  initializeSelectedTags();
   const allTags = getAllAvailableTags();
   const selected = new Set(draft.selectedTags ?? []);
   const tempTagSet = new Set(draft.tempTags ?? []);
@@ -344,6 +348,13 @@ export function renderTagBar(): void {
   tagList.appendChild(addBtn);
 }
 
+function updateSelectedTags(selectedTags: string[]): void {
+  const excludedDomainTags = getMatchingDomainTags().filter(tag => !selectedTags.includes(tag));
+  draft = { ...draft, selectedTags, excludedDomainTags };
+  saveDraft();
+  renderFrontmatter();
+}
+
 function toggleTag(tag: string): void {
   const selected = new Set(draft.selectedTags ?? []);
   if (selected.has(tag)) {
@@ -351,8 +362,7 @@ function toggleTag(tag: string): void {
   } else {
     selected.add(tag);
   }
-  draft = { ...draft, selectedTags: Array.from(selected) };
-  saveDraft();
+  updateSelectedTags(Array.from(selected));
   renderTagBar();
 }
 
@@ -379,8 +389,8 @@ function startAddingTag(): void {
       const tag = raw.replace(/\s+/g, '-');
       const tempTags = [...new Set([...(draft.tempTags ?? []), tag])];
       const selected = [...new Set([...(draft.selectedTags ?? []), tag])];
-      draft = { ...draft, tempTags, selectedTags: selected };
-      saveDraft();
+      draft = { ...draft, tempTags };
+      updateSelectedTags(selected);
     }
     renderTagBar();
   };
@@ -604,6 +614,7 @@ export async function handleSave(): Promise<void> {
     } else if (cleared) {
       editor.value = '';
       draft = { ...DEFAULT_DRAFT };
+      initializeSelectedTags();
       toggleTitle.checked = draft.includeTitle;
       toggleUrl.checked = draft.includeUrl;
       updateTargetPath();
@@ -653,8 +664,23 @@ function handleTargetFilenameInput(): void {
   updateTargetPath();
 }
 
+editor.addEventListener('paste', (event) => {
+  const clipboard = event.clipboardData;
+  const text = clipboard?.getData('text/plain');
+  if (!text || !text.includes('\n') || /<pre\b/i.test(clipboard?.getData('text/html') ?? '')) return;
+  const cleaned = normalizeParagraphSpacing(text);
+  if (cleaned === text.replace(/\r\n?/g, '\n')) return;
+  event.preventDefault();
+  // Chromium keeps insertText in the textarea's native undo history.
+  if (!document.execCommand?.('insertText', false, cleaned)) {
+    editor.setRangeText(cleaned, editor.selectionStart, editor.selectionEnd, 'end');
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+});
+
 editor.addEventListener('input', () => {
   updateCharCount();
+  updateTargetPath();
   autoResizeTextarea();
   saveDraft();
 });

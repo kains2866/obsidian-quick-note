@@ -222,6 +222,29 @@ describe('popup', () => {
   });
 
   describe('init flow', () => {
+    it('falls back to the plain selection and collapses whitespace-only blank lines', async () => {
+      const popup = await loadPopup({ pageInfo: { ...page, selectedContent: '', selectedText: 'a\r\n \r\n\u00a0\r\nb' } });
+      await popup.init();
+      expect(popup.getCurrentDraft().content).toBe('a\n\nb');
+    });
+
+    it('cleans only pasted text and keeps code, list indentation and Markdown breaks', async () => {
+      const popup = await loadPopup({ storedDraft: { ...DEFAULT_DRAFT, content: 'old\n\n\n[replace]end' } });
+      await popup.init();
+      const editor = document.querySelector('textarea')!;
+      editor.setSelectionRange(6, 15);
+      const code = '```js\n    x\n\n\n    y\n```';
+      const paste = new Event('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(paste, 'clipboardData', { value: {
+        getData: (type: string) => type === 'text/plain' ? `a  \nb\n \n\t\n- list\n  - item\n\n\n${code}\n` : '',
+      } });
+      editor.dispatchEvent(paste);
+      expect(paste.defaultPrevented).toBe(true);
+      expect(editor.value).toBe(`old\n\n\na  \nb\n\n- list\n  - item\n\n${code}\nend`);
+      expect(getLastSavedDraft()?.content).toBe(editor.value);
+      expect(editor.selectionStart).toBe(editor.value.length - 3);
+    });
+
     it('loads draft values into the editor and toggles', async () => {
       const storedDraft: Draft = {
         ...DEFAULT_DRAFT,
@@ -576,6 +599,7 @@ describe('popup', () => {
 
       expect(getCurrentDraft().tempTags).toEqual(['new-idea']);
       expect(getCurrentDraft().selectedTags).toEqual(['new-idea']);
+      expect(document.querySelector('#fm-tags-value')?.textContent).toBe('new-idea');
       expect(document.querySelector('.tag-pill.add-tag input')).toBeNull();
     });
 
@@ -638,6 +662,37 @@ describe('popup', () => {
       expect(tempPill).not.toBeNull();
       expect(tempPill.textContent).toBe('temp-tag');
       expect(tempPill.classList.contains('selected')).toBe(true);
+    });
+
+    it('previews only selected tags on open and after each toggle', async () => {
+      const popup = await loadPopup({ storedSettings: {
+        ...SETTINGS_WITH_VAULT, defaultTags: ['idea', 'news'], autoSelectFirstTag: true,
+      } });
+      await popup.init();
+      const preview = document.querySelector('#fm-tags-value')!;
+      expect(preview.textContent).toBe('idea');
+      document.querySelector<HTMLElement>('.tag-pill')!.click();
+      expect(preview.textContent).toBe('—');
+      document.querySelectorAll<HTMLElement>('.tag-pill')[1].click();
+      expect(preview.textContent).toBe('news');
+    });
+
+    it('keeps a domain tag unchecked across redraws and reopening the draft', async () => {
+      const storedSettings = { ...SETTINGS_WITH_VAULT, autoSelectFirstTag: false,
+        domainTagRules: [{ domain: 'example.com', tags: ['example'] }] };
+      const popup = await loadPopup({ storedSettings });
+      await popup.init();
+      const tag = Array.from(document.querySelectorAll<HTMLElement>('.tag-pill')).find(el => el.textContent === 'example')!;
+      tag.click();
+      expect(popup.getCurrentDraft().selectedTags).toEqual([]);
+      expect(document.querySelector('#fm-tags-value')?.textContent).toBe('—');
+      const reopened = await loadPopup({ storedSettings, storedDraft: getLastSavedDraft()! });
+      await reopened.init();
+      expect(reopened.getCurrentDraft().selectedTags).toEqual([]);
+      const restored = Array.from(document.querySelectorAll<HTMLElement>('.tag-pill')).find(el => el.textContent === 'example')!;
+      restored.click();
+      expect(getLastSavedDraft()?.excludedDomainTags).toEqual([]);
+      expect(document.querySelector('#fm-tags-value')?.textContent).toBe('example');
     });
 
     it('auto-selects tags from matching domain rules', async () => {
@@ -814,7 +869,7 @@ describe('popup', () => {
       expect(openCall).toBeDefined();
       const url = (openCall![0] as unknown as { url: string }).url;
       const contentParam = decodeURIComponent(url.split('content=')[1].split('&')[0]);
-      expect(contentParam).toContain('tags:\n  - idea');
+      expect(contentParam).toContain('tags:\n  - "idea"');
       expect(contentParam).not.toContain('quick-note');
     });
 

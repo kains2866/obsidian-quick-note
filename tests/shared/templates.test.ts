@@ -87,6 +87,17 @@ describe('templates', () => {
     expect(filename).toBe('20260701-153044');
   });
 
+  it('keeps YAML strings on one line and tags unambiguous', () => {
+    const title = 'C:\\Users\\"demo"\n---\r\nnext\tline';
+    const tags = ['#idea', 'true', 'null', '007', 'a: b', 'x\\y', 'a\nb'];
+    const fm = buildFrontmatter({ ...page, title, description: 'a\u0085b\u2028c' },
+      { ...DEFAULT_SETTINGS, includeFrontmatterDescription: true, defaultTags: tags });
+    expect(fm.split('\n')[1]).toBe(`title: ${JSON.stringify(title)}`);
+    expect(fm).toContain('description: "a\\u0085b\\u2028c"');
+    expect(fm.split('\n').filter(line => line.startsWith('  - ')))
+      .toEqual(tags.map(tag => `  - ${JSON.stringify(tag)}`));
+  });
+
   it('builds frontmatter with default date-only format', () => {
     const fm = buildFrontmatter(page, DEFAULT_SETTINGS, fixedDate);
     expect(fm).toBe(
@@ -95,7 +106,7 @@ describe('templates', () => {
       'date: 2026-07-01\n' +
       'url: "https://example.com/path?x=1"\n' +
       'tags:\n' +
-      '  - quick-note\n' +
+      '  - "quick-note"\n' +
       '---\n\n',
     );
   });
@@ -158,7 +169,7 @@ describe('templates', () => {
       'date: 2026-07-01\n' +
       'url: "https://example.com/path?x=1"\n' +
       'tags:\n' +
-      '  - quick-note\n' +
+      '  - "quick-note"\n' +
       '---\n\n' +
       'my note',
     );
@@ -187,7 +198,7 @@ describe('templates', () => {
     const settings: ExtensionSettings = { ...DEFAULT_SETTINGS, defaultTags: ['quick-note', 'idea'] };
     const draftWithTags: Draft = { ...draft, selectedTags: ['idea'] };
     const content = buildNoteContent('my note', page, draftWithTags, settings, fixedDate);
-    expect(content).toContain('tags:\n  - idea');
+    expect(content).toContain('tags:\n  - "idea"');
     expect(content).not.toContain('quick-note');
   });
 
@@ -195,7 +206,7 @@ describe('templates', () => {
     const settings: ExtensionSettings = { ...DEFAULT_SETTINGS, defaultTags: ['quick-note', 'idea'] };
     const draftWithoutTags: Draft = { ...draft, selectedTags: undefined };
     const content = buildNoteContent('my note', page, draftWithoutTags, settings, fixedDate);
-    expect(content).toContain('tags:\n  - quick-note\n  - idea');
+    expect(content).toContain('tags:\n  - "quick-note"\n  - "idea"');
   });
 
   it('renders empty tags when draft.selectedTags is an empty array', () => {
