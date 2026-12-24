@@ -222,6 +222,29 @@ describe('popup', () => {
   });
 
   describe('init flow', () => {
+    it('falls back to the plain selection and collapses whitespace-only blank lines', async () => {
+      const popup = await loadPopup({ pageInfo: { ...page, selectedContent: '', selectedText: 'a\r\n \r\n\u00a0\r\nb' } });
+      await popup.init();
+      expect(popup.getCurrentDraft().content).toBe('a\n\nb');
+    });
+
+    it('cleans only pasted text and keeps code, list indentation and Markdown breaks', async () => {
+      const popup = await loadPopup({ storedDraft: { ...DEFAULT_DRAFT, content: 'old\n\n\n[replace]end' } });
+      await popup.init();
+      const editor = document.querySelector('textarea')!;
+      editor.setSelectionRange(6, 15);
+      const code = '```js\n    x\n\n\n    y\n```';
+      const paste = new Event('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(paste, 'clipboardData', { value: {
+        getData: (type: string) => type === 'text/plain' ? `a  \nb\n \n\t\n- list\n  - item\n\n\n${code}\n` : '',
+      } });
+      editor.dispatchEvent(paste);
+      expect(paste.defaultPrevented).toBe(true);
+      expect(editor.value).toBe(`old\n\n\na  \nb\n\n- list\n  - item\n\n${code}\nend`);
+      expect(getLastSavedDraft()?.content).toBe(editor.value);
+      expect(editor.selectionStart).toBe(editor.value.length - 3);
+    });
+
     it('loads draft values into the editor and toggles', async () => {
       const storedDraft: Draft = {
         ...DEFAULT_DRAFT,

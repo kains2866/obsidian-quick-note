@@ -316,6 +316,32 @@ describe('content helpers', () => {
   });
 
   describe('extractSelectedContent', () => {
+    it('keeps visible line breaks inside a pre-wrapped chat message', async () => {
+      const { extractSelectedContent } = await loadContent();
+      document.body.innerHTML = '<div style="white-space:pre-wrap">first\nsecond\n\n\nthird</div>';
+      const range = document.createRange();
+      range.selectNodeContents(document.body.firstChild!);
+      const selection = window.getSelection()!;
+      selection.addRange(range);
+      expect(extractSelectedContent(selection)).toBe('first\nsecond\n\nthird');
+    });
+
+    it.each([
+      ['<p>第一段</p>\n    <p>&nbsp;</p>\n  <p>第二段<br>\n   继续</p>', '第一段\n\n第二段\n继续'],
+      ['<div>one <b>two</b></div>\n  <div>three</div>', 'one two\nthree'],
+      ['<p>one\n    <span>two</span> three</p>', 'one two three'],
+      ['<ol start="3"><li>one<ul><li>child</li></ul></li><li>two</li></ol>', '3. one\n   - child\n4. two'],
+      ['<pre>    first\n\n\n\tsecond</pre><p>after</p>', '    first\n\n\n\tsecond\n\nafter'],
+    ])('normalizes spacing for %s', async (html, expected) => {
+      const { extractSelectedContent } = await loadContent();
+      document.body.innerHTML = html;
+      const range = document.createRange();
+      range.selectNodeContents(document.body);
+      const selection = window.getSelection()!;
+      selection.addRange(range);
+      expect(extractSelectedContent(selection)).toBe(expected);
+    });
+
     it('returns empty string when there is no selection', async () => {
       const { extractSelectedContent } = await loadContent();
       expect(extractSelectedContent(window.getSelection())).toBe('');

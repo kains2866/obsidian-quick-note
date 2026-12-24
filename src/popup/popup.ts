@@ -1,6 +1,6 @@
 import { getSettings, getDraft, setDraft, clearDraft, getLastHandoff, setLastHandoff } from '../shared/storage.js';
 import { DEFAULT_DRAFT, EXTENSION_NAME } from '../shared/constants.js';
-import { mergeSelectedText } from '../shared/draft-utils.js';
+import { mergeSelectedText, normalizeParagraphSpacing } from '../shared/draft-utils.js';
 import { applyTheme } from '../shared/theme-utils.js';
 import {
   renderTemplate,
@@ -153,11 +153,12 @@ export async function init(): Promise<void> {
     draft = appendVideoProgressToDraft(draft, pageInfo.videoProgress, pageInfo.url);
   }
 
-  const selectedText = settings.includeSelectedText
-    ? (settings.preserveImagesInSelection
-        ? (pageInfo.selectedContent ?? pageInfo.selectedText)
-        : pageInfo.selectedText)
-    : '';
+  let selectedText = '';
+  if (settings.includeSelectedText) {
+    selectedText = settings.preserveImagesInSelection && pageInfo.selectedContent?.trim()
+      ? pageInfo.selectedContent
+      : normalizeParagraphSpacing(pageInfo.selectedText);
+  }
   editor.value = mergeSelectedText(draft.content, selectedText);
   toggleTitle.checked = draft.includeTitle;
   toggleUrl.checked = draft.includeTitle ? false : draft.includeUrl;
@@ -653,8 +654,23 @@ function handleTargetFilenameInput(): void {
   updateTargetPath();
 }
 
+editor.addEventListener('paste', (event) => {
+  const clipboard = event.clipboardData;
+  const text = clipboard?.getData('text/plain');
+  if (!text || !text.includes('\n') || /<pre\b/i.test(clipboard?.getData('text/html') ?? '')) return;
+  const cleaned = normalizeParagraphSpacing(text);
+  if (cleaned === text.replace(/\r\n?/g, '\n')) return;
+  event.preventDefault();
+  // Chromium keeps insertText in the textarea's native undo history.
+  if (!document.execCommand?.('insertText', false, cleaned)) {
+    editor.setRangeText(cleaned, editor.selectionStart, editor.selectionEnd, 'end');
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+});
+
 editor.addEventListener('input', () => {
   updateCharCount();
+  updateTargetPath();
   autoResizeTextarea();
   saveDraft();
 });

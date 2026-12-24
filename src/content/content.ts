@@ -8,6 +8,7 @@
  * @see https://github.com/kepano/defuddle
  */
 import type { PageInfo, VideoProgress } from '../shared/types.js';
+import { normalizeParagraphSpacing } from '../shared/draft-utils.js';
 import { findPlatformRule, cleanVideoTitle } from '../shared/video-platforms.config.js';
 
 function getMetaContent(selector: string): string {
@@ -447,9 +448,7 @@ function getHostname(): string {
 }
 
 // Only treat semantic block elements as block-level for Markdown conversion.
-// Generic containers such as <div>, <section>, <article> are intentionally
-// excluded to avoid producing excessive blank lines when sites nest wrappers
-// around paragraphs (common in comment sections and component-based UIs).
+// Paragraphs request a blank line. Layout wrappers only request a line break.
 const BLOCK_TAGS = new Set([
   'BLOCKQUOTE',
   'DD',
@@ -462,16 +461,13 @@ const BLOCK_TAGS = new Set([
   'H5',
   'H6',
   'HR',
-  'LI',
   'P',
   'PRE',
   'TD',
   'TH',
 ]);
 
-function isBlockElement(el: Element): boolean {
-  return BLOCK_TAGS.has(el.tagName);
-}
+const LINE_TAGS = new Set(['DIV', 'SECTION', 'ARTICLE', 'MAIN', 'UL', 'OL', 'LI']);
 
 function getImageSource(img: HTMLImageElement): string {
   return (
@@ -586,52 +582,83 @@ export function extractVideoProgress(): VideoProgress | null {
   };
 }
 
-function nodeToMarkdown(node: Node): string {
-  if (node.nodeType === Node.TEXT_NODE) {
-    return node.textContent || '';
+function renderSelection(root: ParentNode): string {
+  let result = '';
+  let breaks = 0;
+  let space = false;
+
+  // Defer separators until visible content arrives so nested wrappers and
+  // source indentation never multiply the gap between adjacent paragraphs.
+  function append(value: string): void {
+    if (!value) return;
+    if (result) result += breaks ? '\n'.repeat(breaks) : space ? ' ' : '';
+    result += value;
+    breaks = 0;
+    space = false;
   }
 
-  if (node.nodeType === Node.ELEMENT_NODE) {
-    const el = node as Element;
-
-    if (el.tagName === 'BR') {
-      return '\n';
+  function visit(node: Node): void {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = (node.textContent ?? '').replace(/[ \t\r\n\f\u00a0]+/g, ' ');
+      if (text.startsWith(' ')) space = true;
+      append(text.replace(/^ | $/g, ''));
+      if (text.endsWith(' ')) space = true;
+      return;
     }
-
-    if (el.tagName === 'IMG') {
-      const img = el as HTMLImageElement;
-      if (!isVisibleImage(img)) return '';
-      const src = resolveImageUrl(getImageSource(img));
-      const alt = img.alt || '';
-      return src ? `![${alt}](${src})` : '';
+    if (!(node instanceof Element)) return;
+    const tag = node.tagName;
+    if (tag === 'BR') {
+      breaks = Math.min(2, breaks + 1);
+      return;
     }
-
-    const children = Array.from(el.childNodes)
-      .map(nodeToMarkdown)
-      .join('');
-
-    if (isBlockElement(el)) {
-      const trimmed = children.trim();
-      return trimmed ? `\n\n${trimmed}\n\n` : '\n\n';
+    if (node instanceof HTMLImageElement) {
+      const src = isVisibleImage(node) && resolveImageUrl(getImageSource(node));
+      if (src) append(`![${node.alt}](${src})`);
+      return;
     }
-
-    return children;
+    const gap = BLOCK_TAGS.has(tag) ? 2 : LINE_TAGS.has(tag) ? 1 : 0;
+    breaks = Math.max(breaks, gap);
+    if (tag === 'PRE') {
+      append((node.textContent ?? '').replace(/^\n+|\n+$/g, ''));
+    } else if (tag === 'LI') {
+      const list = node.parentElement;
+      const marker = list instanceof HTMLOListElement
+        ? `${list.start + Array.from(list.children).indexOf(node)}. ` : '- ';
+      const item = renderSelection(node);
+      if (item) append(marker + item.replace(/\n(?=.)/g, '\n' + ' '.repeat(marker.length)));
+    } else {
+      node.childNodes.forEach(visit);
+    }
+    breaks = Math.max(breaks, gap);
   }
 
-  return '';
+  root.childNodes.forEach(visit);
+  return result;
 }
 
 export function fragmentToMarkdown(fragment: DocumentFragment): string {
-  const result = Array.from(fragment.childNodes)
-    .map(nodeToMarkdown)
-    .join('');
-  return result.replace(/\n{3,}/g, '\n\n').trim();
+  return renderSelection(fragment);
 }
 
 export function extractSelectedContent(selection: Selection | null): string {
   if (!selection || selection.rangeCount === 0) return '';
   const range = selection.getRangeAt(0);
+  const ancestor = range.commonAncestorContainer;
+  const container = ancestor instanceof Element ? ancestor : ancestor.parentElement;
+  if (container?.closest('pre')) return range.toString();
   const fragment = range.cloneContents();
+  if (container && fragment.childElementCount === 0) {
+    const whiteSpace = getComputedStyle(container).whiteSpace;
+    if (whiteSpace === 'pre') return range.toString();
+    if (['pre-wrap', 'pre-line', 'break-spaces'].includes(whiteSpace)) {
+      return normalizeParagraphSpacing(range.toString());
+    }
+  }
+  if (container instanceof HTMLOListElement && fragment.querySelector('li')) {
+    const list = container.cloneNode(false) as HTMLOListElement;
+    list.append(fragment);
+    fragment.append(list);
+  }
   return fragmentToMarkdown(fragment);
 }
 
