@@ -43,6 +43,8 @@ export const DEFAULT_DRAFT: Draft = {
 export const STORAGE_KEYS = {
   settings: 'oqn:settings',
   drafts: 'oqn:drafts',
+  draftPrefix: 'oqn:draft:',
+  lastHandoff: 'oqn:lastHandoff',
 } as const;
 
 export const MAX_FILENAME_LENGTH = 80;

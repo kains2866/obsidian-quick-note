@@ -38,10 +38,14 @@
     <textarea id="editor" data-i18n-placeholder="enterMarkdown" placeholder="输入 Markdown…"></textarea>
     <div class="footer">
       <span id="char-count"></span>
-      <button id="save-btn" data-i18n="saveToObsidian">保存到 Obsidian</button>
+      <button type="button" class="secondary-action" id="download-btn" data-i18n="downloadMarkdown" disabled>下载 Markdown</button>
+      <button type="button" id="save-btn" data-i18n="saveToObsidian" disabled>保存到 Obsidian</button>
+    </div>
+    <div id="status" role="status"></div>
+    <div class="footer-links">
+      <button type="button" class="secondary-action" id="download-backup-btn" data-i18n="downloadLastHandoff" hidden>下载最近一次发送的备份</button>
       <a href="../options/options.html" target="_blank" id="open-options" data-i18n="settings">设置</a>
     </div>
-    <div id="status"></div>
   </div>
   <script type="module" src="./popup.ts"></script>
 </body>

@@ -638,21 +638,21 @@ export function extractSelectedContent(selection: Selection | null): string {
 // Chrome clears the page selection when the user opens the extension popup via
 // the right-click context menu. We cache the last non-empty selection so the
 // popup can still import the highlighted text in that flow.
-let cachedSelectionText = '';
-let cachedSelectedContent = '';
-let lastHref = window.location.href;
+let cachedSelection: { url: string; text: string; content: string } | undefined;
 
 function clearCachedSelection(): void {
-  cachedSelectionText = '';
-  cachedSelectedContent = '';
+  cachedSelection = undefined;
 }
 
 function updateCachedSelection(): void {
   const selection = window.getSelection();
   const text = selection?.toString() ?? '';
   if (text) {
-    cachedSelectionText = text;
-    cachedSelectedContent = extractSelectedContent(selection);
+    cachedSelection = {
+      url: window.location.href,
+      text,
+      content: extractSelectedContent(selection),
+    };
   }
 }
 
@@ -681,34 +681,8 @@ document.addEventListener('keyup', (event) => {
   }
 });
 
-// Clear the cache when the page navigates within the same tab (SPA hash/popstate
-// navigation, or history pushState/replaceState), so stale selection text from a
-// previous page is not imported for the new page.
-window.addEventListener('popstate', () => {
-  lastHref = window.location.href;
-  clearCachedSelection();
-});
-window.addEventListener('hashchange', () => {
-  lastHref = window.location.href;
-  clearCachedSelection();
-});
-
-const originalPushState = history.pushState.bind(history);
-const originalReplaceState = history.replaceState.bind(history);
-history.pushState = function pushState(...args) {
-  originalPushState(...args);
-  if (window.location.href !== lastHref) {
-    lastHref = window.location.href;
-    clearCachedSelection();
-  }
-};
-history.replaceState = function replaceState(...args) {
-  originalReplaceState(...args);
-  if (window.location.href !== lastHref) {
-    lastHref = window.location.href;
-    clearCachedSelection();
-  }
-};
+window.addEventListener('popstate', clearCachedSelection);
+window.addEventListener('hashchange', clearCachedSelection);
 
 function cleanTitle(title: string, siteName: string): string {
   if (!title) return title;
@@ -786,18 +760,18 @@ function getBestTitle(): string {
 }
 
 export function getPageInfo(): PageInfo {
+  const url = window.location.href;
   const selection = window.getSelection();
   const currentText = selection?.toString() ?? '';
 
-  // Prefer the live selection; fall back to the cached selection when the
-  // browser has cleared it (e.g. after opening the popup from the context menu).
-  const selectedText = currentText || cachedSelectionText;
-  const selectedContent = currentText
-    ? extractSelectedContent(selection)
-    : cachedSelectedContent;
+  // A page can change its URL via History API calls in the main world.
+  if (cachedSelection && cachedSelection.url !== url) clearCachedSelection();
+
+  const selectedText = currentText || cachedSelection?.text || '';
+  const selectedContent = currentText ? extractSelectedContent(selection) : cachedSelection?.content ?? '';
 
   return {
-    url: window.location.href,
+    url,
     title: getBestTitle(),
     selectedText,
     selectedContent,

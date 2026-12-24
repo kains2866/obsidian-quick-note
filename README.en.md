@@ -20,7 +20,7 @@ A Chrome extension to quickly capture Markdown notes from any web page and save 
 - Popup tag bar: quickly toggle global tags and add temporary tags
 - Website auto-tags: automatically check tags based on domain rules
 - Theme switcher: light / dark / auto
-- Auto-download fallback `.md` file if saving fails
+- Download the current note or latest handoff backup as Markdown, with automatic download on browser-reported errors
 - Draft auto-save and restore
 - Temporary override of target folder and filename
 - Warn before leaving the options page with unsaved changes
@@ -57,7 +57,7 @@ Open Chrome → `chrome://extensions` → enable **Developer mode** → click **
 5. Choose Frontmatter fields and default tags as needed.
 6. Save settings.
 
-> ⚠️ **Vault name must be correct**: If the vault name is wrong, Obsidian may show errors like "repository not found". The extension cannot detect whether Obsidian actually saved the note, so the status bar will still show "Saved to Obsidian". Please double-check the vault name against the one shown in Obsidian.
+> **Vault names are case-sensitive.** Check the name in the bottom-left corner of Obsidian. A wrong name may produce a `repository not found` error.
 
 ## Usage
 
@@ -67,7 +67,9 @@ Open Chrome → `chrome://extensions` → enable **Developer mode** → click **
 4. Expand the Frontmatter section to view/adjust fields for this save.
 5. Click **Save to Obsidian**.
 6. The first time you save on a website, Chrome will ask "Allow this site to open Obsidian?" — check **Always allow**.
-7. Obsidian will open/wake up and create the target note.
+7. Confirm the note appears in Obsidian.
+
+Choose **Download Markdown** to export the current note. Before each handoff attempt, the extension keeps a local copy in the browser and replaces the previous copy. If you dismiss the browser prompt or cannot find the note in Obsidian, reopen the popup and choose **Download latest handoff backup**.
 
 ## How It Works
 
@@ -107,12 +109,12 @@ npm run coverage # coverage report
 6. Check "Always allow" and save again; verify the prompt no longer appears.
 7. Verify the note appears at the expected path in your Obsidian vault.
 8. Switch Chrome's UI language to English; verify popup and options display in English.
-9. Disconnect the current tab or close Obsidian; verify a `.md` file is auto-downloaded on failure.
+9. With a temporary vault, dismiss the external protocol prompt or enter a wrong vault name. Reopen the popup and check that you can download the latest `.md` backup.
 
 ## Known Limitations
 
 - First-time save on a new domain requires allowing that domain to open Obsidian.
-- **Wrong vault name cannot be detected by the extension**: Obsidian will report an error, but the extension will still show a success message. Please verify your vault name carefully.
+- The extension can detect browser-reported handoff errors and try an automatic download. Check Obsidian to confirm the note was written.
 - Target folders must already exist in the Obsidian vault (`obsidian://new` does not auto-create intermediate folders).
 - Filename conflicts are not auto-renamed.
 - Language switching is based on Chrome UI language; manual switching is not supported yet.
