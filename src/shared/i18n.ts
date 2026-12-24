@@ -111,6 +111,14 @@ export const messages: Record<Language, Record<string, string>> = {
     supportStar: '在 GitHub 上给项目点个 ⭐ Star',
 
     // guide
+    organizerTitle: '用自己的 AI 整理速记',
+    organizerHelp: '把指令发给能运行命令的 Agent，或下载文件交给它安装。整理时保留原文，补充摘要、标签建议和双链。',
+    organizerRequest: '请为当前 Agent 安装 Quick Note Organizer。先检查已有版本，保留本地修改。运行前追加 --agent 参数指定当前客户端，完成后核实安装路径。',
+    organizerCopy: '复制安装指令',
+    organizerDownload: '下载 SKILL.md',
+    organizerCopied: '已复制，请粘贴到 Agent 对话框。',
+    organizerManual: '已选中指令，请按 ⌘C 或 Ctrl+C 复制。',
+    organizerExample: '安装后，在目标仓库试试「预览整理速记/示例.md，暂不修改文件」。请换成实际笔记路径。',
     guideTitle: '使用指引与常见问题',
     guideVaultNameSummary: 'Obsidian 仓库名',
     guideVaultNameDetail: '填写你要把 Markdown 文件保存到的仓库名字。仓库名可以在 Obsidian 页面左下角看到；如果你有多个仓库，请填写你希望保存到的那个仓库名。',
@@ -246,6 +254,14 @@ export const messages: Record<Language, Record<string, string>> = {
     supportStar: '⭐ Star the project on GitHub',
 
     // guide
+    organizerTitle: 'Organize notes with your AI',
+    organizerHelp: 'Paste this request into an agent that can run commands, or give it the downloaded file. The skill preserves the original and adds a summary, suggested tags and links.',
+    organizerRequest: 'Install Quick Note Organizer for this agent. Preserve existing local edits. Append --agent with this client’s ID before running the command, then verify the install path.',
+    organizerCopy: 'Copy install request',
+    organizerDownload: 'Download SKILL.md',
+    organizerCopied: 'Copied. Paste the request into your agent’s chat.',
+    organizerManual: 'Request selected. Press ⌘C or Ctrl+C to copy.',
+    organizerExample: 'In your vault, try “Preview how you would organize Inbox/Example.md without editing it.” Replace the path with your own.',
     guideTitle: 'Guide & FAQ',
     guideVaultNameSummary: 'Obsidian vault name',
     guideVaultNameDetail: 'Enter the name of the Obsidian vault where you want to save Markdown files. You can see the vault name in the bottom-left corner of Obsidian. If you have multiple vaults, enter the one you want to use.',

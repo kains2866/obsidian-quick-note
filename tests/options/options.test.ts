@@ -56,6 +56,10 @@ const FORM_HTML = `
     <span id="current-shortcut">当前快捷键：读取中…</span>
     <button type="button" id="open-shortcuts">编辑快捷键</button>
   </form>
+  <textarea id="organizer-prompt" readonly></textarea>
+  <a id="download-organizer"></a>
+  <button id="copy-organizer" type="button"></button>
+  <span id="organizer-status"></span>
 `;
 
 function renderForm(): void {
@@ -104,6 +108,32 @@ describe('options page', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it.each(['zh-CN', 'en'])('copies the displayed installation request without vault data (%s)', async language => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { language, clipboard: { writeText } });
+    await loadOptions({ storedSettings: { ...DEFAULT_SETTINGS, vaultName: 'PrivateVault' } });
+    const prompt = document.querySelector<HTMLTextAreaElement>('#organizer-prompt')!.value;
+    expect(prompt).toBe(`${t('organizerRequest')}\n\nnpx skills@1.12.1 add ${GITHUB_REPO_URL} --skill quick-note-organizer --global --no-telemetry`);
+    expect(prompt).not.toContain('organizerRequest');
+    expect(document.querySelector<HTMLAnchorElement>('#download-organizer')!.href).toContain('data:text/markdown');
+    expect(prompt).not.toContain('PrivateVault');
+    expect(writeText).not.toHaveBeenCalled();
+    document.getElementById('copy-organizer')!.click();
+    await vi.waitFor(() => expect(document.getElementById('organizer-status')!.textContent).toBe(t('organizerCopied')));
+    expect(writeText).toHaveBeenCalledWith(prompt);
+    expect(chrome.storage.local.set).not.toHaveBeenCalled();
+  });
+
+  it('selects the full prompt for manual copy when clipboard access fails', async () => {
+    vi.stubGlobal('navigator', { language: 'en', clipboard: { writeText: vi.fn().mockRejectedValue(new Error('blocked')) } });
+    await loadOptions();
+    document.getElementById('copy-organizer')!.click();
+    const field = document.querySelector<HTMLTextAreaElement>('#organizer-prompt')!;
+    await vi.waitFor(() => expect(document.activeElement).toBe(field));
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, field.value.length]);
+    expect(document.getElementById('organizer-status')!.textContent).toBe(t('organizerManual'));
   });
 
   describe('readSettings business logic', () => {

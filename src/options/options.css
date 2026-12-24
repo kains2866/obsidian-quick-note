@@ -478,7 +478,8 @@ button[type="submit"]:active {
   color: var(--ink-muted);
 }
 
-#open-shortcuts {
+#open-shortcuts,
+#copy-organizer {
   padding: 0.4rem 0.75rem;
   font-size: 13px;
   font-weight: 500;
@@ -495,6 +496,41 @@ button[type="submit"]:active {
   color: var(--accent);
   border-color: var(--accent);
 }
+
+#organizer-prompt {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 12px 0;
+  padding: 12px;
+  min-height: 12em;
+  field-sizing: content;
+  resize: vertical;
+  font: 13px/1.55 ui-monospace, Menlo, Consolas, monospace;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.organizer-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 13px;
+}
+
+#copy-organizer {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--ink);
+}
+
+#copy-organizer:hover { border-color: var(--accent); }
+#download-organizer { color: var(--ink); text-underline-offset: 3px; }
+#organizer-status:empty { margin: 0; }
+#organizer-status { color: var(--ink); }
 
 .guide {
   margin-top: 2.5rem;

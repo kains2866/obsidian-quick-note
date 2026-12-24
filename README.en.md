@@ -8,7 +8,7 @@ A Chrome extension to quickly capture Markdown notes from any web page and save 
 
 ## Organize clippings with your own AI (optional)
 
-Copy the folder containing [quick-note-organizer](skills/quick-note-organizer/SKILL.md) into your client's skills directory. For Claude Code, the file should be at `~/.claude/skills/quick-note-organizer/SKILL.md`. Start a new session in the intended vault, grant the necessary access, and try either request.
+In extension settings, go to **Organize notes with your AI** and select **Copy install request**. Paste it into an agent that can run commands. It uses `npx` to install the skill from the default GitHub branch for the current agent at user scope. If the skill is not published yet or Node.js is unavailable, select **Download SKILL.md** and ask your agent to install it as [quick-note-organizer](skills/quick-note-organizer/SKILL.md). For Claude Code, the file should be at `~/.claude/skills/quick-note-organizer/SKILL.md`. Start a new session in the intended vault, grant the necessary access, and try either request.
 
 - `Preview how you would organize Inbox/Caching.md. Leave the file unchanged.`
 - `Organize old clippings in Inbox/This Week. List the files for confirmation first.`

@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+import organizerSkill from '../../skills/quick-note-organizer/SKILL.md?raw';
 import { getSettings, setSettings } from '../shared/storage.js';
 import {
   DEFAULT_SETTINGS,
@@ -395,8 +397,30 @@ window.addEventListener('beforeunload', (event) => {
   event.returnValue = t('unsavedChangesWarning');
 });
 
+function setupOrganizer(): void {
+  const field = document.querySelector<HTMLTextAreaElement>('#organizer-prompt');
+  const download = document.querySelector<HTMLAnchorElement>('#download-organizer');
+  const status = document.getElementById('organizer-status');
+  if (!field || !download || !status) return;
+
+  field.value = `${t('organizerRequest')}\n\nnpx skills@1.12.1 add ${GITHUB_REPO_URL} --skill quick-note-organizer --global --no-telemetry`;
+  download.href = `data:text/markdown;charset=utf-8,${encodeURIComponent(organizerSkill)}`;
+  document.getElementById('copy-organizer')?.addEventListener('click', async () => {
+    status.textContent = '';
+    try {
+      await navigator.clipboard.writeText(field.value);
+      status.textContent = t('organizerCopied');
+    } catch {
+      field.focus();
+      field.select();
+      status.textContent = t('organizerManual');
+    }
+  });
+}
+
 localizePage();
 localizePlaceholders();
+setupOrganizer();
 // Render an initial preview and theme label immediately using the default
 // form values, then refresh once stored settings are loaded.
 renderThemeButton(DEFAULT_SETTINGS.theme);

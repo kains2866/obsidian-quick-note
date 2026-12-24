@@ -110,6 +110,18 @@
       </div>
     </form>
 
+    <section class="guide organizer" aria-labelledby="organizer-title">
+      <h2 id="organizer-title" data-i18n="organizerTitle">用自己的 AI 整理速记</h2>
+      <p data-i18n="organizerHelp">将安装指令发给你的 Agent。安装后，指定一篇笔记，让它保留原文并补充摘要、标签建议和双链。</p>
+      <textarea id="organizer-prompt" readonly spellcheck="false" aria-labelledby="organizer-title"></textarea>
+      <div class="organizer-actions">
+        <button type="button" id="copy-organizer" data-i18n="organizerCopy">复制安装指令</button>
+        <a id="download-organizer" download="SKILL.md" data-i18n="organizerDownload">下载 SKILL.md</a>
+      </div>
+      <p id="organizer-status" role="status"></p>
+      <p data-i18n="organizerExample">安装后试试说「先预览整理『速记/示例.md』，暂不修改文件。」</p>
+    </section>
+
     <section class="guide">
       <h2 data-i18n="guideTitle">使用指引与常见问题</h2>
 

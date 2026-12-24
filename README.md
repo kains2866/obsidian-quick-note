@@ -29,7 +29,7 @@ Chrome 浏览器扩展：点击工具栏图标，快速记录 Markdown 笔记并
 
 ## 使用自己的 AI 整理速记（可选）
 
-将 [quick-note-organizer](skills/quick-note-organizer/SKILL.md) 所在文件夹复制到客户端的技能目录。例如，Claude Code 的个人技能路径为 `~/.claude/skills/quick-note-organizer/SKILL.md`。在目标仓库打开新会话，授予所需的笔记访问权限，试试以下请求。
+在扩展设置的「用自己的 AI 整理速记」中点击「复制安装指令」，粘贴到能运行命令的 Agent。指令使用 `npx` 从项目的 GitHub 默认分支安装到当前客户端的用户级技能目录。若远程版本尚未发布或本机没有 Node.js，点击「下载 SKILL.md」，将文件交给 Agent 安装为 [quick-note-organizer](skills/quick-note-organizer/SKILL.md)。例如，Claude Code 的个人技能路径为 `~/.claude/skills/quick-note-organizer/SKILL.md`。在目标仓库打开新会话，授予所需的笔记访问权限，试试以下请求。
 
 - `预览整理「速记/缓存策略.md」，保留原文，先别写入。`
 - `整理「速记/本周」里的旧摘录，先列出候选文件让我确认。`
