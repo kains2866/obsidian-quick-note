@@ -100,13 +100,15 @@ export const messages: Record<Language, Record<string, string>> = {
     dateTemplateEmptyHint: '日期子目录模板为空，不创建日期子目录',
 
     // footer
-    footerMadeBy: 'Made by',
+    footerMadeBy: 'Made with ❤️ by',
     footerEmail: '邮件反馈',
-    supportDeveloper: '☕ 支持开发者',
-    supportQrHint: '如果这款工具帮到了你，可以扫码请作者喝杯咖啡 ☕',
+    supportDeveloper: '☕ 请我喝杯咖啡',
+    supportTitle: '感谢你的支持',
+    supportClose: '关闭',
+    supportQrHint: '如果这个插件帮到了你，欢迎请我喝杯咖啡。',
     wechatPayment: '微信支付',
     alipay: '支付宝',
-    supportStar: '觉得好用？去 GitHub 给我们点个 ⭐ Star 吧！',
+    supportStar: '在 GitHub 上给项目点个 ⭐ Star',
 
     // guide
     guideTitle: '使用指引与常见问题',
@@ -233,13 +235,15 @@ export const messages: Record<Language, Record<string, string>> = {
     dateTemplateEmptyHint: 'Date subfolder template is empty; no date subfolder will be created',
 
     // footer
-    footerMadeBy: 'Made by',
+    footerMadeBy: 'Made with ❤️ by',
     footerEmail: 'Email',
-    supportDeveloper: '☕ Support developer',
-    supportQrHint: 'If this tool helps, buy the author a coffee ☕',
+    supportDeveloper: '☕ Buy me a coffee',
+    supportTitle: 'Thanks for your support',
+    supportClose: 'Close',
+    supportQrHint: 'If Quick Note helps you, you can buy me a coffee.',
     wechatPayment: 'WeChat Pay',
     alipay: 'Alipay',
-    supportStar: 'Find it helpful? Give us a ⭐ Star on GitHub!',
+    supportStar: '⭐ Star the project on GitHub',
 
     // guide
     guideTitle: 'Guide & FAQ',

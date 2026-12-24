@@ -208,6 +208,10 @@ function initFooterMetadata(): void {
 
 initFooterMetadata();
 
+document.getElementById('open-support')?.addEventListener('click', () => {
+  document.querySelector<HTMLDialogElement>('#support-dialog')?.showModal();
+});
+
 export async function loadSettings(): Promise<void> {
   const settings = await getSettings();
   applyTheme(settings.theme);

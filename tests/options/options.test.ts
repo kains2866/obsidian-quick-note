@@ -500,6 +500,24 @@ describe('options page', () => {
   });
 
   describe('footer metadata', () => {
+    it('opens the support dialog only when the coffee button is clicked', async () => {
+      document.body.innerHTML = `
+        <form id="settings-form"></form>
+        <button id="open-support"></button>
+        <dialog id="support-dialog"></dialog>
+      `;
+      const dialog = document.querySelector('dialog')!;
+      dialog.showModal = vi.fn();
+      vi.stubGlobal('chrome', chromeMock());
+      vi.resetModules();
+      await import('../../src/options/options.js');
+
+      expect(dialog.showModal).not.toHaveBeenCalled();
+      document.getElementById('open-support')!.click();
+      expect(dialog.showModal).toHaveBeenCalledOnce();
+      vi.unstubAllGlobals();
+    });
+
     it('renders author name, github link and email from constants', async () => {
       document.body.innerHTML = `
         <form id="settings-form"></form>
