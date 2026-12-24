@@ -576,13 +576,17 @@ button[type="submit"]:active {
   color: var(--ink-muted);
 }
 
-.footer-meta {
+.footer-meta, .footer-links {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  margin-bottom: 1rem;
+}
+
+.footer-links::before {
+  content: '·';
+  color: var(--ink-subtle);
 }
 
 .footer-meta .author-name {
@@ -593,55 +597,52 @@ button[type="submit"]:active {
   color: var(--ink-subtle);
 }
 
-.options-footer a {
-  color: var(--accent);
+.options-footer button {
+  background: none;
+  border: 0;
+  font: inherit;
+  padding: 4px;
+  cursor: pointer;
+}
+
+.options-footer a, .options-footer button {
+  color: color-mix(in srgb, var(--accent) 45%, var(--ink));
   text-decoration: none;
   transition: color 0.15s ease;
 }
 
-.options-footer a:hover {
-  color: var(--accent-hover);
+.options-footer a:hover, .options-footer button:hover {
+  color: var(--ink);
   text-decoration: underline;
 }
 
-.support-developer {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.support-title {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--accent);
-}
-
-.support-star {
-  font-size: 12px;
-  color: var(--ink-muted);
-  text-align: center;
-  line-height: 1.5;
-}
-
-.support-star a {
-  color: var(--accent);
-  text-decoration: none;
-}
-
-.support-star a:hover {
-  text-decoration: underline;
-}
-
-.support-qr {
-  padding: 1rem;
-  background: var(--bg);
+#support-dialog {
+  width: min(380px, 92vw);
+  margin: auto;
+  padding: 1.25rem;
+  color: var(--ink);
+  background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  max-width: 360px;
+  border-radius: var(--radius);
 }
 
-.support-qr p {
+#support-dialog::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+#support-dialog form {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+}
+
+#support-title {
+  font-size: 18px;
+  margin: 0 3rem 0.5rem;
+  text-wrap: balance;
+}
+
+#support-dialog p {
   margin: 0 0 0.75rem;
   font-size: 12px;
   color: var(--ink-muted);
@@ -650,7 +651,8 @@ button[type="submit"]:active {
 
 .qr-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 124px), 1fr));
+  margin-bottom: 1rem;
   gap: 1rem;
 }
 
@@ -660,9 +662,9 @@ button[type="submit"]:active {
 }
 
 .qr-grid img {
-  width: 140px;
-  height: 140px;
-  object-fit: cover;
+  width: min(100%, 152px);
+  aspect-ratio: 1;
+  object-fit: contain;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   padding: 0.5rem;
@@ -713,6 +715,14 @@ body {
 }
 
 @media (max-width: 480px) {
+  .footer-links {
+    width: 100%;
+  }
+
+  .footer-links::before {
+    content: none;
+  }
+
   body {
     padding: 1rem;
   }

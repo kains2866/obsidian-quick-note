@@ -192,21 +192,20 @@
 
     <footer class="options-footer">
       <div class="footer-meta">
-        <span data-i18n="footerMadeBy">用 ❤️ 制作</span>
-        <strong class="author-name" id="footer-author-name">kains</strong>
-        <span class="footer-divider">·</span>
-        <a id="footer-github-link" href="https://github.com/kains2866/obsidian-quick-note" target="_blank" rel="noopener">GitHub</a>
-        <span class="footer-divider">·</span>
-        <a id="footer-email-link" href="mailto:kains3772@gmail.com" data-i18n="footerEmail">邮件反馈</a>
+        <span><span data-i18n="footerMadeBy">Made with ❤️ by</span> <strong class="author-name" id="footer-author-name">kains</strong></span>
+        <span class="footer-links">
+          <a id="footer-github-link" href="https://github.com/kains2866/obsidian-quick-note" target="_blank" rel="noopener">GitHub</a>
+          <span class="footer-divider">·</span>
+          <a id="footer-email-link" href="mailto:kains3772@gmail.com" data-i18n="footerEmail">邮件反馈</a>
+          <span class="footer-divider">·</span>
+          <button type="button" id="open-support" aria-haspopup="dialog" data-i18n="supportDeveloper">☕ 请我喝杯咖啡</button>
+        </span>
       </div>
 
-      <div class="support-developer">
-        <div class="support-title" data-i18n="supportDeveloper">☕ 支持开发者</div>
-        <div class="support-star">
-          <a id="support-star-link" href="https://github.com/kains2866/obsidian-quick-note" target="_blank" rel="noopener" data-i18n="supportStar">觉得好用？去 GitHub 给我们点个 ⭐ Star 吧！</a>
-        </div>
-        <div class="support-qr" id="support-qr">
-          <p data-i18n="supportQrHint">如果这款工具帮到了你，可以扫码请作者喝杯咖啡 ☕</p>
+      <dialog id="support-dialog" aria-labelledby="support-title" closedby="any">
+          <form method="dialog"><button autofocus data-i18n="supportClose">关闭</button></form>
+          <h2 id="support-title" data-i18n="supportTitle">感谢你的支持</h2>
+          <p data-i18n="supportQrHint">如果这个插件帮到了你，欢迎请我喝杯咖啡。</p>
           <div class="qr-grid">
             <figure>
               <img src="../../assets/wechat-qr.jpg" alt="WeChat Pay" />
@@ -217,8 +216,8 @@
               <figcaption data-i18n="alipay">支付宝</figcaption>
             </figure>
           </div>
-        </div>
-      </div>
+          <a id="support-star-link" href="https://github.com/kains2866/obsidian-quick-note" target="_blank" rel="noopener" data-i18n="supportStar">在 GitHub 上给项目点个 ⭐ Star</a>
+      </dialog>
     </footer>
   </div>
   <script type="module" src="./options.ts"></script>
