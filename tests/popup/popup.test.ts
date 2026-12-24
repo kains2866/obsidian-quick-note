@@ -54,6 +54,7 @@ const POPUP_HTML = `
     <div class="footer">
       <span id="char-count">0 字符</span>
       <button id="download-btn" disabled>Download Markdown</button>
+      <label id="ai-handoff" hidden><input type="checkbox" id="send-to-agent" /></label>
       <button id="save-btn" disabled>保存到 Obsidian</button>
       <a href="../options/options.html" target="_blank" id="open-options">设置</a>
     </div>
@@ -837,6 +838,36 @@ describe('popup', () => {
   });
 
   describe('handleSave', () => {
+    it.each([false, true])('only adds the bridge callback on explicit opt-in (clipboard %s)', async success => {
+      vi.stubGlobal('crypto', { subtle: { digest: vi.fn().mockResolvedValue(new Uint8Array(32).buffer) } });
+      const sendMessage = vi.fn().mockResolvedValue({ ok: true });
+      const { init, handleSave } = await loadPopup({
+        storedSettings: { ...SETTINGS_WITH_VAULT, vaultName: 'A & B', aiPlugin: 'realclaudian', aiAction: 'organize' },
+        sendMessage, tabsSendMessage: vi.fn(async (_, m) => m.type === 'GET_PAGE_INFO' ? page : { success }),
+      });
+      await init();
+      const optIn = document.querySelector<HTMLInputElement>('#send-to-agent')!;
+      expect(optIn.checked).toBe(false);
+      expect(document.getElementById('ai-handoff')!.hidden).toBe(false);
+      optIn.checked = true;
+      const editor = document.querySelector<HTMLTextAreaElement>('#editor')!;
+      editor.value = 'private clipping';
+      await handleSave();
+      const urls = () => sendMessage.mock.calls.filter(([m]) => m.type === 'OPEN_OBSIDIAN_URL').map(([m]) => new URL(m.url));
+      const outer = urls()[0].searchParams;
+      expect(outer.has('clipboard')).toBe(success);
+      const callback = new URL(outer.get('x-success')!);
+      expect(callback.hostname).toBe('quick-note-organize');
+      expect(callback.searchParams.get('vault')).toBe('A & B');
+      expect(callback.searchParams.get('task')).toBe('organize');
+      expect(callback.searchParams.get('note')).toBe(outer.get('file') + '.md');
+      expect(callback.searchParams.get('hash')).toHaveLength(64);
+      expect(callback.href).not.toContain('clipping');
+      expect(optIn.checked).toBe(false);
+      editor.value = 'another';
+      await handleSave();
+      expect(urls()[1].searchParams.has('x-success')).toBe(false);
+    });
     it('saves only selected tags to frontmatter', async () => {
       const sendMessage = vi.fn((message: { type: string }) => {
         if (message.type === 'OPEN_OBSIDIAN_URL') return Promise.resolve({ ok: true });

@@ -2,6 +2,8 @@ export type DateFormat = 'date' | 'datetime' | 'iso';
 export type Theme = 'light' | 'dark' | 'auto';
 
 export interface ExtensionSettings {
+  aiPlugin: 'off' | 'realclaudian';
+  aiAction: 'preview' | 'organize';
   vaultName: string;
   baseFolder: string;
   dateSubfolderTemplate: string;

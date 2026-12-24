@@ -1,0 +1,9 @@
+{
+  "id": "quick-note-bridge",
+  "name": "Quick Note Bridge",
+  "version": "0.1.0",
+  "minAppVersion": "1.13.0",
+  "description": "Review Quick Note handoffs and send them to a selected Claudian session.",
+  "author": "Kains",
+  "isDesktopOnly": true
+}

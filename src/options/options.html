@@ -108,12 +108,32 @@
         <span id="current-shortcut" data-i18n="shortcutLoading">当前快捷键：读取中…</span>
         <button type="button" id="open-shortcuts" data-i18n="editShortcuts">编辑快捷键</button>
       </div>
-    </form>
-
     <section class="guide organizer" aria-labelledby="organizer-title">
       <h2 id="organizer-title" data-i18n="organizerTitle">用自己的 AI 整理速记</h2>
+      <div class="agent-options">
+        <label><span data-i18n="aiPlugin">Obsidian 插件</span>
+          <select id="ai-plugin">
+            <option value="off" data-i18n="aiOff">关闭</option>
+            <option value="realclaudian">Claudian</option>
+          </select>
+        </label>
+        <label><span data-i18n="aiAction">处理方式</span>
+          <select id="ai-action">
+            <option value="preview" data-i18n="aiPreview">仅预览摘要</option>
+            <option value="organize" data-i18n="aiOrganize">整理并追加到原文</option>
+          </select>
+        </label>
+      </div>
+      <p data-i18n="bridgeHelp"></p>
+      <p><a href="../../quick-note-bridge.zip" download="quick-note-bridge.zip" data-i18n="bridgeDownload">下载 Quick Note Bridge</a></p>
+      <p data-i18n="bridgeUsage"></p>
+    </section>
+    </form>
+
+    <section class="guide organizer" aria-labelledby="skill-title">
+      <h2 id="skill-title" data-i18n="skillTitle">安装整理 Skill（可选）</h2>
       <p data-i18n="organizerHelp">将安装指令发给你的 Agent。安装后，指定一篇笔记，让它保留原文并补充摘要、标签建议和双链。</p>
-      <textarea id="organizer-prompt" readonly spellcheck="false" aria-labelledby="organizer-title"></textarea>
+      <textarea id="organizer-prompt" readonly spellcheck="false" aria-labelledby="skill-title"></textarea>
       <div class="organizer-actions">
         <button type="button" id="copy-organizer" data-i18n="organizerCopy">复制安装指令</button>
         <a id="download-organizer" download="SKILL.md" data-i18n="organizerDownload">下载 SKILL.md</a>

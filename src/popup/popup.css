@@ -387,6 +387,16 @@ textarea:focus {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+#ai-handoff:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 13px;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+
 .footer {
   display: flex;
   justify-content: space-between;

@@ -497,6 +497,14 @@ button[type="submit"]:active {
   border-color: var(--accent);
 }
 
+.agent-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+}
+.organizer a { color: var(--ink); text-underline-offset: 3px; }
+.organizer p { overflow-wrap: anywhere; }
+
 #organizer-prompt {
   display: block;
   width: 100%;

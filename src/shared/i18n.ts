@@ -112,6 +112,13 @@ export const messages: Record<Language, Record<string, string>> = {
 
     // guide
     organizerTitle: '用自己的 AI 整理速记',
+    aiPlugin: 'Obsidian 插件', aiOff: '关闭', aiAction: '处理方式',
+    aiPreview: '仅预览摘要', aiOrganize: '整理并追加到原文',
+    aiSave: '保存后交给 Claudian',
+    bridgeHelp: '在目标仓库启用 Claudian。下载桥接包，将解压得到的 quick-note-bridge 文件夹放入仓库的 .obsidian/plugins/，重载 Obsidian 并在社区插件中启用 Quick Note Bridge。',
+    bridgeDownload: '下载 Quick Note Bridge (.zip)',
+    bridgeUsage: '保存设置后，在速记窗口勾选「保存后交给 Claudian」。在 Obsidian 核对笔记和会话后发送。所选模型可能收到笔记内容。若未弹出确认框，在笔记中运行 Quick Note Bridge 命令。',
+    skillTitle: '安装整理 Skill（可选）',
     organizerHelp: '把指令发给能运行命令的 Agent，或下载文件交给它安装。整理时保留原文，补充摘要、标签建议和双链。',
     organizerRequest: '请为当前 Agent 安装 Quick Note Organizer。先检查已有版本，保留本地修改。运行前追加 --agent 参数指定当前客户端，完成后核实安装路径。',
     organizerCopy: '复制安装指令',
@@ -255,6 +262,13 @@ export const messages: Record<Language, Record<string, string>> = {
 
     // guide
     organizerTitle: 'Organize notes with your AI',
+    aiPlugin: 'Obsidian plugin', aiOff: 'Off', aiAction: 'Action',
+    aiPreview: 'Preview summary only', aiOrganize: 'Organize and append to note',
+    aiSave: 'Send to Claudian after saving',
+    bridgeHelp: 'Enable Claudian in the target vault. Download and unzip the bridge into .obsidian/plugins/ so it contains the quick-note-bridge folder. Reload Obsidian and enable Quick Note Bridge in Community plugins.',
+    bridgeDownload: 'Download Quick Note Bridge (.zip)',
+    bridgeUsage: 'Save settings, then check “Send to Claudian after saving” in the popup. Review the note and session in Obsidian before sending. Your model provider may receive the note. If no dialog opens, run the Quick Note Bridge command from the note.',
+    skillTitle: 'Install the organizer skill (optional)',
     organizerHelp: 'Paste this request into an agent that can run commands, or give it the downloaded file. The skill preserves the original and adds a summary, suggested tags and links.',
     organizerRequest: 'Install Quick Note Organizer for this agent. Preserve existing local edits. Append --agent with this client’s ID before running the command, then verify the install path.',
     organizerCopy: 'Copy install request',

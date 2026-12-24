@@ -11,6 +11,8 @@ export const CONTEXT_MENU_ITEM_ID = 'open-obsidian-quick-note';
 export const OPEN_POPUP_COMMAND_DESCRIPTION = `Open ${EXTENSION_NAME} popup`;
 
 export const DEFAULT_SETTINGS: ExtensionSettings = {
+  aiPlugin: 'off',
+  aiAction: 'preview',
   vaultName: '',
   baseFolder: '速记',
   dateSubfolderTemplate: '{{YYYY}}/{{MM}}',

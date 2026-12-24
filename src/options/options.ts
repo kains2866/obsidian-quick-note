@@ -218,6 +218,8 @@ export async function loadSettings(): Promise<void> {
   const settings = await getSettings();
   applyTheme(settings.theme);
   $('vault-name').value = settings.vaultName;
+  $('ai-plugin').value = settings.aiPlugin;
+  $('ai-action').value = settings.aiAction;
   $('base-folder').value = settings.baseFolder;
   $('date-template').value = settings.dateSubfolderTemplate;
   $('date-format').value = settings.dateFormat;
@@ -272,6 +274,8 @@ export function readSettings(): ExtensionSettings {
 
   return {
     vaultName: $('vault-name').value.trim(),
+    aiPlugin: $('ai-plugin').value === 'realclaudian' ? 'realclaudian' : 'off',
+    aiAction: $('ai-action').value === 'organize' ? 'organize' : 'preview',
     baseFolder: $('base-folder').value.trim(),
     dateSubfolderTemplate: $('date-template').value.trim(),
     dateFormat,

@@ -20,6 +20,8 @@ type OptionsModule = typeof import('../../src/options/options.js');
 
 const FORM_HTML = `
   <form id="settings-form">
+    <select id="ai-plugin"><option value="off"></option><option value="realclaudian"></option></select>
+    <select id="ai-action"><option value="preview"></option><option value="organize"></option></select>
     <input type="text" id="vault-name" value="" />
     <input type="text" id="base-folder" value="速记" />
     <input type="text" id="date-template" value="{{YYYY}}/{{MM}}" />
@@ -137,6 +139,13 @@ describe('options page', () => {
   });
 
   describe('readSettings business logic', () => {
+    it('loads the plugin and processing action independently', async () => {
+      const options = await loadOptions({ storedSettings: { ...DEFAULT_SETTINGS, aiPlugin: 'realclaudian', aiAction: 'organize' } });
+      await options.loadSettings();
+      expect(options.readSettings()).toMatchObject({ aiPlugin: 'realclaudian', aiAction: 'organize' });
+      document.querySelector<HTMLSelectElement>('#ai-action')!.value = 'preview';
+      expect(options.readSettings()).toMatchObject({ aiPlugin: 'realclaudian', aiAction: 'preview' });
+    });
     it('preserves empty base folder', async () => {
       const { readSettings } = await loadOptions();
 
