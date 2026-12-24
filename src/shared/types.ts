@@ -2,7 +2,7 @@ export type DateFormat = 'date' | 'datetime' | 'iso';
 export type Theme = 'light' | 'dark' | 'auto';
 
 export interface ExtensionSettings {
-  aiPlugin: 'off' | 'realclaudian';
+  aiPlugin: 'off' | keyof typeof import('../../bridge/agents.json');
   aiAction: 'preview' | 'organize';
   vaultName: string;
   baseFolder: string;

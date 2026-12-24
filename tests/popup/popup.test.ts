@@ -54,7 +54,7 @@ const POPUP_HTML = `
     <div class="footer">
       <span id="char-count">0 字符</span>
       <button id="download-btn" disabled>Download Markdown</button>
-      <label id="ai-handoff" hidden><input type="checkbox" id="send-to-agent" /></label>
+      <label id="ai-handoff" hidden><input type="checkbox" id="send-to-agent" /><span id="agent-label"></span></label>
       <button id="save-btn" disabled>保存到 Obsidian</button>
       <a href="../options/options.html" target="_blank" id="open-options">设置</a>
     </div>

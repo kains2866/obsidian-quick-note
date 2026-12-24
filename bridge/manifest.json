@@ -1,9 +1,9 @@
 {
   "id": "quick-note-bridge",
   "name": "Quick Note Bridge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "minAppVersion": "1.13.0",
-  "description": "Review Quick Note handoffs and send them to a selected Claudian session.",
+  "description": "Review saved Quick Note clippings and hand them to an installed AI plugin.",
   "author": "Kains",
   "isDesktopOnly": true
 }

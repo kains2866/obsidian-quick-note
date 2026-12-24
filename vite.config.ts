@@ -1,6 +1,4 @@
 import { defineConfig } from 'vite';
-import { readFileSync } from 'node:fs';
-import { zipSync } from 'fflate';
 import { crx } from '@crxjs/vite-plugin';
 import manifest from './src/manifest.json' with { type: 'json' };
 import pkg from './package.json' with { type: 'json' };
@@ -33,16 +31,7 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
   },
-  plugins: [crx({ manifest: manifestWithVersion }), {
-    name: 'bundle-obsidian-bridge',
-    generateBundle() {
-      const source = zipSync({
-        'quick-note-bridge/main.js': readFileSync('bridge/main.cjs'),
-        'quick-note-bridge/manifest.json': readFileSync('bridge/manifest.json'),
-      });
-      this.emitFile({ type: 'asset', fileName: 'quick-note-bridge.zip', source });
-    },
-  }],
+  plugins: [crx({ manifest: manifestWithVersion })],
   test: {
     globals: true,
     environment: 'jsdom',

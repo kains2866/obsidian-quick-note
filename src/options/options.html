@@ -114,7 +114,6 @@
         <label><span data-i18n="aiPlugin">Obsidian 插件</span>
           <select id="ai-plugin">
             <option value="off" data-i18n="aiOff">关闭</option>
-            <option value="realclaudian">Claudian</option>
           </select>
         </label>
         <label><span data-i18n="aiAction">处理方式</span>
@@ -124,8 +123,10 @@
           </select>
         </label>
       </div>
+      <p id="agent-capability"></p>
       <p data-i18n="bridgeHelp"></p>
-      <p><a href="../../quick-note-bridge.zip" download="quick-note-bridge.zip" data-i18n="bridgeDownload">下载 Quick Note Bridge</a></p>
+      <button type="button" id="install-bridge" data-i18n="bridgeInstall">选择仓库并安装</button>
+      <p role="status" id="bridge-status"></p>
       <p data-i18n="bridgeUsage"></p>
     </section>
     </form>

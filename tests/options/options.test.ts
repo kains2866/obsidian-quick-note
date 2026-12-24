@@ -20,7 +20,7 @@ type OptionsModule = typeof import('../../src/options/options.js');
 
 const FORM_HTML = `
   <form id="settings-form">
-    <select id="ai-plugin"><option value="off"></option><option value="realclaudian"></option></select>
+    <select id="ai-plugin"><option value="off"></option></select>
     <select id="ai-action"><option value="preview"></option><option value="organize"></option></select>
     <input type="text" id="vault-name" value="" />
     <input type="text" id="base-folder" value="速记" />

@@ -1,5 +1,6 @@
 import { getSettings, getDraft, setDraft, clearDraft, getLastHandoff, setLastHandoff } from '../shared/storage.js';
 import { DEFAULT_DRAFT, EXTENSION_NAME } from '../shared/constants.js';
+import agents from '../../bridge/agents.json';
 import { mergeSelectedText, normalizeParagraphSpacing } from '../shared/draft-utils.js';
 import { applyTheme } from '../shared/theme-utils.js';
 import {
@@ -120,7 +121,11 @@ export async function init(): Promise<void> {
     getLastHandoff().catch(() => undefined),
   ]);
   settings = storedSettings;
-  document.getElementById('ai-handoff')!.hidden = settings.aiPlugin !== 'realclaudian';
+  const enabled = Object.hasOwn(agents, settings.aiPlugin);
+  document.getElementById('ai-handoff')!.hidden = !enabled;
+  if (enabled && settings.aiPlugin !== 'off') {
+    document.getElementById('agent-label')!.textContent = t('aiSave', { agent: agents[settings.aiPlugin] });
+  }
   sendToAgent.checked = false;
   applyTheme(settings.theme);
   localizePage();
@@ -538,16 +543,16 @@ async function triggerFallback(note: MarkdownNote, error: string): Promise<void>
   }
 }
 
-async function buildAgentHandoff(vault: string, path: string, content: string, action: 'organize' | 'preview') {
+async function buildAgentHandoff(vault: string, path: string, content: string, action: 'organize' | 'preview', agent: keyof typeof agents) {
   const note = path.replace(/^\//, '');
   const issued = Date.now();
-  const bytes = new TextEncoder().encode(JSON.stringify([note, action, issued, content.replace(/\r\n/g, '\n')]));
+  const bytes = new TextEncoder().encode(JSON.stringify([note, agent, action, issued, content.replace(/\r\n/g, '\n')]));
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
-  const params = new URLSearchParams({ vault, note, hash, task: action, agent: 'realclaudian' });
+  const params = new URLSearchParams({ vault, note, hash, task: action, agent });
   return {
     callback: `obsidian://quick-note-organize?${params.toString().replace(/\+/g, '%20')}`,
-    content: `${content}\n\n<!-- quick-note-bridge:v1:${action}:${issued}:${hash} -->`,
+    content: `${content}\n\n<!-- quick-note-bridge:v2:${agent}:${action}:${issued}:${hash} -->`,
   };
 }
 
@@ -613,8 +618,8 @@ export async function handleSave(): Promise<void> {
     try {
       await setLastHandoff(note);
       downloadBackupBtn.hidden = false;
-      const handoff = settings.aiPlugin === 'realclaudian' && sendToAgent.checked
-        ? await buildAgentHandoff(settings.vaultName, path, note.content, settings.aiAction)
+      const handoff = settings.aiPlugin !== 'off' && Object.hasOwn(agents, settings.aiPlugin) && sendToAgent.checked
+        ? await buildAgentHandoff(settings.vaultName, path, note.content, settings.aiAction, settings.aiPlugin)
         : undefined;
       const content = handoff?.content ?? note.content;
       const clipboardSuccess = await copyToClipboard(tabId, content);

@@ -6,14 +6,22 @@ A Chrome extension to quickly capture Markdown notes from any web page and save 
 
 > The legacy version (based on Local REST API) is backed up at: `obsidian-quick-note (old)/`
 
-## Review notes in Claudian (optional, desktop only)
+## Review notes with Obsidian AI plugins (optional, desktop only)
 
-1. Enable [Claudian](https://github.com/YishenTu/claudian/blob/main/docs/plugin-api.md) in the target vault. Version 2.3.49 supports existing idle sessions. If your version has a plugin API toggle, review all enabled plugins before granting access to them.
-2. Download the bundled Quick Note Bridge from extension settings. Extract it into `.obsidian/plugins/` in your vault. Check that `quick-note-bridge/` directly contains `manifest.json` and `main.js`. Reload Obsidian and enable the bridge in Community plugins. No separate Node service is needed.
-3. Select Claudian and an action in extension settings and save. Review the clipping, check **Send to Claudian after saving** and save the note. The checkbox defaults to off.
-4. Review the path, prompt and provider in Obsidian. Select an idle session and confirm. Clients supporting `openDraft` can also open an unsent draft. Your model provider may receive the note. Preview requests read-only behavior through the prompt. Use a read-only session to enforce it.
+1. Enter your vault folder name in extension settings, choose the configured AI plugin and action, then save settings.
+2. In desktop Chrome or Edge, click **Select vault and install or update**, select the vault root and allow writes. The extension writes only `main.js` and `manifest.json` in `.obsidian/plugins/quick-note-bridge/` and does not store the directory handle. This requires the default `.obsidian` configuration directory. Update previous preview installations here too.
+3. Reload Obsidian and enable Quick Note Bridge and your AI plugin in Community plugins. The extension never enables plugins automatically. If Claudian offers a plugin API toggle, review all enabled plugins before granting access.
+4. Opt in for each clipping. Check the path, prompt and destination in Obsidian. Your model provider may receive the note. Preview requests read-only behavior through the prompt. Use a read-only session to enforce it.
 
-Ordinary saves are unchanged. Opting in adds a temporary HTML comment with the action, timestamp and checksum. The bridge checks the path and contents on `x-success` or when a new note opens. It removes matching markers before prompting. If the bridge is missing, the file changes, or two minutes pass, the marker may remain. Check the note, remove the trailing `quick-note-bridge:v1` comment if needed and run the Quick Note Bridge command on the current note without saving another copy. The extension backup excludes the marker.
+| Plugin | Handoff |
+| --- | --- |
+| [Claudian](https://github.com/YishenTu/claudian/blob/main/docs/plugin-api.md) | Choose an idle session or open a new draft if `openDraft` is available. |
+| [Copilot](https://github.com/logancyang/obsidian-copilot) | Prefill a new draft in configured Agent mode. |
+| [Agent Client](https://github.com/rait-09/obsidian-agent-client) | Prefill a new tab with the default agent. |
+| [Gemini Scribe](https://github.com/allenhutchison/obsidian-gemini) | Send to the current session after confirmation. Finish existing drafts and attachments first. |
+| [Codex Panel](https://github.com/murashit/codex-panel) | Copy the prompt and open the panel. Paste to send. |
+
+Ordinary saves are unchanged. Opting in adds a temporary HTML comment with the target plugin, action, timestamp and checksum. The bridge checks the path and contents on `x-success` or when a new note opens. It removes matching markers before prompting. If the bridge is missing, the file changes, or two minutes pass, the marker may remain. Check the note, remove the trailing `quick-note-bridge:v2` comment if needed and run the corresponding Quick Note Bridge command without saving another copy. The extension backup excludes the marker. Third-party interfaces may change across versions. Copy the prompt manually from the review if an interface is unavailable.
 
 ## Organize clippings with your own AI (optional)
 

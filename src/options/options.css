@@ -478,6 +478,7 @@ button[type="submit"]:active {
   color: var(--ink-muted);
 }
 
+#install-bridge,
 #open-shortcuts,
 #copy-organizer {
   padding: 0.4rem 0.75rem;
@@ -529,13 +530,17 @@ button[type="submit"]:active {
   font-size: 13px;
 }
 
+#install-bridge,
 #copy-organizer {
   background: var(--accent-soft);
   border-color: var(--accent-border);
   color: var(--ink);
 }
 
-#copy-organizer:hover { border-color: var(--accent); }
+#install-bridge { margin-top: 12px; }
+#install-bridge:hover, #copy-organizer:hover { border-color: var(--accent); }
+#bridge-status:empty, #agent-capability:empty { display: none; }
+#bridge-status, #agent-capability { color: var(--ink); }
 #download-organizer { color: var(--ink); text-underline-offset: 3px; }
 #organizer-status:empty { margin: 0; }
 #organizer-status { color: var(--ink); }
