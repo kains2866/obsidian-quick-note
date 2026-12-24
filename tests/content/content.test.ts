@@ -316,6 +316,43 @@ describe('content helpers', () => {
   });
 
   describe('extractSelectedContent', () => {
+    it.each(['open', 'closed'] as const)('clips a selection ending in a component with mode %s', async mode => {
+      const { getPageInfo } = await loadContent();
+      document.body.innerHTML = '<span>skip before</span><x-message>unassigned</x-message>after';
+      const host = document.querySelector('x-message')!;
+      const root = host.attachShadow({ mode });
+      root.innerHTML = '<style>ignore</style><span>inside<img width="40" height="40" src="https://example.org/a" alt="pic">end skip</span>';
+      Object.assign(chrome, { dom: { openOrClosedShadowRoot: (el: Element) => el === host ? root : null } });
+      const outer = document.createRange();
+      outer.setStart(document.querySelector('span')!.firstChild!, 5);
+      outer.setEndAfter(host);
+      const selection = {
+        rangeCount: 1, isCollapsed: true, getRangeAt: () => outer,
+        getComposedRanges: ({ shadowRoots = [] }: GetComposedRangesOptions = {}) =>
+          shadowRoots.includes(root) ? [{ startContainer: outer.startContainer, startOffset: 5,
+            endContainer: root.querySelector('span')!.lastChild!, endOffset: 3 }] : [outer],
+      } as unknown as Selection;
+      const spy = vi.spyOn(window, 'getSelection').mockReturnValue(selection);
+      try {
+        const info = getPageInfo();
+        expect(info.selectedContent).toBe('beforeinside![pic](https://example.org/a)end');
+        expect(info.selectedText).toBe('beforeinsideend');
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('renders nested hosts and assigned slots once in display order', async () => {
+      const { extractSelectedContent } = await loadContent();
+      document.body.innerHTML = 'A<x-outer><span slot="body">B</span>omitted</x-outer>D';
+      const root = document.querySelector('x-outer')!.attachShadow({ mode: 'open' });
+      root.innerHTML = '<slot name="body">fallback</slot><x-inner></x-inner>';
+      root.querySelector('x-inner')!.attachShadow({ mode: 'open' }).innerHTML = '<span hidden>skip</span>C';
+      const selection = window.getSelection()!;
+      selection.selectAllChildren(document.body);
+      expect(extractSelectedContent(selection)).toBe('ABCD');
+    });
+
     it('keeps visible line breaks inside a pre-wrapped chat message', async () => {
       const { extractSelectedContent } = await loadContent();
       document.body.innerHTML = '<div style="white-space:pre-wrap">first\nsecond\n\n\nthird</div>';

@@ -103,8 +103,11 @@ export function formatFrontmatterDate(
   }
 }
 
-function escapeYamlValue(value: string): string {
-  return value.replace(/"/g, '\\"');
+function yamlString(value: string): string {
+  // JSON double-quoted scalars are valid YAML. Escape additional YAML line
+  // separators and control characters that JSON leaves literal.
+  return JSON.stringify(value).replace(/[\u007f-\u009f\u2028\u2029\ufffe\uffff]/g,
+    char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
 }
 
 export function buildFrontmatter(
@@ -125,26 +128,26 @@ export function buildFrontmatter(
 
   const fields: string[] = [];
   if (includeTitle && page.title) {
-    fields.push(`title: "${escapeYamlValue(page.title)}"`);
+    fields.push(`title: ${yamlString(page.title)}`);
   }
   if (includeDate) {
     const formatted = formatFrontmatterDate(date, settings.dateFormat);
     fields.push(formatted.quoted ? `date: "${formatted.value}"` : `date: ${formatted.value}`);
   }
   if (includeUrl && page.url) {
-    fields.push(`url: "${escapeYamlValue(page.url)}"`);
+    fields.push(`url: ${yamlString(page.url)}`);
   }
   if (includeAuthor && page.author) {
-    fields.push(`author: "${escapeYamlValue(page.author)}"`);
+    fields.push(`author: ${yamlString(page.author)}`);
   }
   if (includeDescription && page.description) {
-    fields.push(`description: "${escapeYamlValue(page.description)}"`);
+    fields.push(`description: ${yamlString(page.description)}`);
   }
   if (includeSite && page.site) {
-    fields.push(`site: "${escapeYamlValue(page.site)}"`);
+    fields.push(`site: ${yamlString(page.site)}`);
   }
   if (includeTags && tags.length > 0) {
-    fields.push('tags:\n' + tags.map((t) => `  - ${t}`).join('\n'));
+    fields.push('tags:\n' + tags.map(tag => `  - ${yamlString(tag)}`).join('\n'));
   }
   if (fields.length === 0) return '';
   return '---\n' + fields.join('\n') + '\n---\n\n';

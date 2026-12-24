@@ -16,7 +16,7 @@ A Chrome extension to quickly capture Markdown notes from any web page and save 
 - Temporarily override Frontmatter settings and preview actual values in popup
 - Use page title / URL to generate filename
 - Selected text can be automatically inserted into the note body
-- Image links inside selected content are preserved in their original position (works for standard `<img>` pages; sites using Shadow DOM / Canvas such as some comment sections may not be extractable)
+- Capture text and inline `<img>` links across Shadow DOM components in selection order. Precise cross-component selections require `getComposedRanges()` support. Use a screenshot for Canvas drawings.
 - Popup tag bar: quickly toggle global tags and add temporary tags
 - Website auto-tags: automatically check tags based on domain rules
 - Theme switcher: light / dark / auto

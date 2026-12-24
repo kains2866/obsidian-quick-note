@@ -837,7 +837,7 @@ describe('popup', () => {
       expect(openCall).toBeDefined();
       const url = (openCall![0] as unknown as { url: string }).url;
       const contentParam = decodeURIComponent(url.split('content=')[1].split('&')[0]);
-      expect(contentParam).toContain('tags:\n  - idea');
+      expect(contentParam).toContain('tags:\n  - "idea"');
       expect(contentParam).not.toContain('quick-note');
     });
 

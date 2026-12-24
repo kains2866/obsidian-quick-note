@@ -582,7 +582,7 @@ export function extractVideoProgress(): VideoProgress | null {
   };
 }
 
-function renderSelection(root: ParentNode): string {
+function renderSelection(root: ParentNode, includeImages = true): string {
   let result = '';
   let breaks = 0;
   let space = false;
@@ -612,6 +612,7 @@ function renderSelection(root: ParentNode): string {
       return;
     }
     if (node instanceof HTMLImageElement) {
+      if (!includeImages) return;
       const src = isVisibleImage(node) && resolveImageUrl(getImageSource(node));
       if (src) append(`![${node.alt}](${src})`);
       return;
@@ -624,7 +625,7 @@ function renderSelection(root: ParentNode): string {
       const list = node.parentElement;
       const marker = list instanceof HTMLOListElement
         ? `${list.start + Array.from(list.children).indexOf(node)}. ` : '- ';
-      const item = renderSelection(node);
+      const item = renderSelection(node, includeImages);
       if (item) append(marker + item.replace(/\n(?=.)/g, '\n' + ' '.repeat(marker.length)));
     } else {
       node.childNodes.forEach(visit);
@@ -640,18 +641,79 @@ export function fragmentToMarkdown(fragment: DocumentFragment): string {
   return renderSelection(fragment);
 }
 
-export function extractSelectedContent(selection: Selection | null): string {
-  if (!selection || selection.rangeCount === 0) return '';
-  const range = selection.getRangeAt(0);
+// A DOM Range cannot span two trees. Ask for the selection projected onto
+// each encountered root, then clip that tree before following slots/hosts.
+function selectionRange(selection: Selection, roots: ShadowRoot[]): Range {
+  const root = roots.at(-1);
+  const bounds = selection.getComposedRanges?.({ shadowRoots: roots })[0];
+  if (!root && !bounds) return selection.getRangeAt(0);
+  const range = document.createRange();
+  const tree = root ?? document;
+  range.selectNodeContents(tree);
+  if (bounds?.startContainer.getRootNode() === tree) range.setStart(bounds.startContainer, bounds.startOffset);
+  if (bounds?.endContainer.getRootNode() === tree) range.setEnd(bounds.endContainer, bounds.endOffset);
+  return range;
+}
+
+function selectedFragment(
+  selection: Selection, range: Range, roots: ShadowRoot[], state: { crossed: boolean },
+): DocumentFragment {
+  const fragment = document.createDocumentFragment();
+  if (range.collapsed) return fragment;
+  const ancestor = range.commonAncestorContainer;
+  const element = ancestor instanceof Element ? ancestor : ancestor.parentElement;
+  if (roots.length && element?.closest('pre')) {
+    const pre = document.createElement('pre');
+    pre.textContent = range.toString();
+    fragment.append(pre);
+    return fragment;
+  }
+  if (ancestor.nodeType === Node.TEXT_NODE) return range.cloneContents();
+
+  function copy(node: Node, parent: ParentNode, assigned = false): void {
+    if (!assigned && !range.intersectsNode(node)) return;
+    if (node instanceof Text) {
+      const start = node === range.startContainer ? range.startOffset : 0;
+      const end = node === range.endContainer ? range.endOffset : node.length;
+      parent.append(node.data.slice(start, end));
+      return;
+    }
+    if (!(node instanceof Element) || node.matches('script,style,noscript,template,[hidden],input,textarea,select')) return;
+    const shadow = node instanceof HTMLElement && !node.matches('video,audio,button')
+      ? node.shadowRoot ?? chrome.dom?.openOrClosedShadowRoot?.(node) : null;
+    if ((roots.length || shadow) && getComputedStyle(node).display === 'none') return;
+    if (node instanceof HTMLSlotElement) {
+      node.assignedNodes({ flatten: true }).forEach(child => copy(child, parent, true));
+      return;
+    }
+    const clone = node.cloneNode(false) as Element;
+    parent.append(clone);
+    if (shadow && !node.contains(range.startContainer) && !node.contains(range.endContainer)) {
+      state.crossed = true;
+      const path = [...roots, shadow];
+      clone.append(selectedFragment(selection, selectionRange(selection, path), path, state));
+    } else {
+      node.childNodes.forEach(child => copy(child, clone, assigned));
+    }
+  }
+
+  ancestor.childNodes.forEach(node => copy(node, fragment));
+  return fragment;
+}
+
+function readSelection(selection: Selection): { text: string; content: string } {
+  const range = selectionRange(selection, []);
   const ancestor = range.commonAncestorContainer;
   const container = ancestor instanceof Element ? ancestor : ancestor.parentElement;
-  if (container?.closest('pre')) return range.toString();
-  const fragment = range.cloneContents();
+  const text = selection.toString();
+  if (container?.closest('pre')) return { text, content: range.toString() };
+  const state = { crossed: false };
+  const fragment = selectedFragment(selection, range, [], state);
   if (container && fragment.childElementCount === 0) {
     const whiteSpace = getComputedStyle(container).whiteSpace;
-    if (whiteSpace === 'pre') return range.toString();
+    if (whiteSpace === 'pre') return { text, content: range.toString() };
     if (['pre-wrap', 'pre-line', 'break-spaces'].includes(whiteSpace)) {
-      return normalizeParagraphSpacing(range.toString());
+      return { text, content: normalizeParagraphSpacing(range.toString()) };
     }
   }
   if (container instanceof HTMLOListElement && fragment.querySelector('li')) {
@@ -659,7 +721,27 @@ export function extractSelectedContent(selection: Selection | null): string {
     list.append(fragment);
     fragment.append(list);
   }
-  return fragmentToMarkdown(fragment);
+  const content = fragmentToMarkdown(fragment);
+  return { text: state.crossed ? renderSelection(fragment, false) : text, content };
+}
+
+function activeRangeSelection(): Selection | undefined {
+  const selection = window.getSelection();
+  if (!selection?.rangeCount) return;
+  // Chromium can report isCollapsed for a selection across different trees.
+  if (selection.isCollapsed && (selection.getComposedRanges?.()[0]?.collapsed ?? true)) return;
+  return selection;
+}
+
+function liveSelection(): { text: string; content: string } | undefined {
+  const selection = activeRangeSelection();
+  if (!selection) return;
+  const result = readSelection(selection);
+  if (result.text || result.content) return result;
+}
+
+export function extractSelectedContent(selection: Selection | null): string {
+  return selection?.rangeCount ? readSelection(selection).content : '';
 }
 
 // Chrome clears the page selection when the user opens the extension popup via
@@ -672,22 +754,12 @@ function clearCachedSelection(): void {
 }
 
 function updateCachedSelection(): void {
-  const selection = window.getSelection();
-  const text = selection?.toString() ?? '';
-  if (text) {
-    cachedSelection = {
-      url: window.location.href,
-      text,
-      content: extractSelectedContent(selection),
-    };
-  }
+  const selected = liveSelection();
+  if (selected) cachedSelection = { url: window.location.href, ...selected };
 }
 
 function clearCachedSelectionIfEmpty(): void {
-  const selection = window.getSelection();
-  if (!selection || selection.toString() === '') {
-    clearCachedSelection();
-  }
+  if (!activeRangeSelection()) clearCachedSelection();
 }
 
 document.addEventListener('selectionchange', updateCachedSelection);
@@ -788,14 +860,13 @@ function getBestTitle(): string {
 
 export function getPageInfo(): PageInfo {
   const url = window.location.href;
-  const selection = window.getSelection();
-  const currentText = selection?.toString() ?? '';
 
   // A page can change its URL via History API calls in the main world.
   if (cachedSelection && cachedSelection.url !== url) clearCachedSelection();
 
-  const selectedText = currentText || cachedSelection?.text || '';
-  const selectedContent = currentText ? extractSelectedContent(selection) : cachedSelection?.content ?? '';
+  const selected = liveSelection() ?? cachedSelection;
+  const selectedText = selected?.text ?? '';
+  const selectedContent = selected?.content ?? '';
 
   return {
     url,
