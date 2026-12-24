@@ -6,6 +6,15 @@ A Chrome extension to quickly capture Markdown notes from any web page and save 
 
 > The legacy version (based on Local REST API) is backed up at: `obsidian-quick-note (old)/`
 
+## Organize clippings with your own AI (optional)
+
+Copy the folder containing [quick-note-organizer](skills/quick-note-organizer/SKILL.md) into your client's skills directory. For Claude Code, the file should be at `~/.claude/skills/quick-note-organizer/SKILL.md`. Start a new session in the intended vault, grant the necessary access, and try either request.
+
+- `Preview how you would organize Inbox/Caching.md. Leave the file unchanged.`
+- `Organize old clippings in Inbox/This Week. List the files for confirmation first.`
+
+The skill follows vault conventions and appends a summary, suggested tags and verified links while preserving the original. Read-only access gives you a preview. Check your client's privacy settings as it may send notes to its model provider. The extension does not yet launch AI or mark notes for the queue. Existing notes work by path.
+
 ## Features
 
 - One-click save of Markdown notes to Obsidian
