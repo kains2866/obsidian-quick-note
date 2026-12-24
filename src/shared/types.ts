@@ -32,6 +32,7 @@ export interface Draft {
   targetFilename: string;
   frontmatterOverrides?: Partial<Record<FrontmatterKey, boolean>>;
   selectedTags?: string[];
+  excludedDomainTags?: string[];
   tempTags?: string[];
   lastVideoProgress?: {
     currentTime: number;

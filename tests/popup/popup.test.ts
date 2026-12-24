@@ -599,6 +599,7 @@ describe('popup', () => {
 
       expect(getCurrentDraft().tempTags).toEqual(['new-idea']);
       expect(getCurrentDraft().selectedTags).toEqual(['new-idea']);
+      expect(document.querySelector('#fm-tags-value')?.textContent).toBe('new-idea');
       expect(document.querySelector('.tag-pill.add-tag input')).toBeNull();
     });
 
@@ -661,6 +662,37 @@ describe('popup', () => {
       expect(tempPill).not.toBeNull();
       expect(tempPill.textContent).toBe('temp-tag');
       expect(tempPill.classList.contains('selected')).toBe(true);
+    });
+
+    it('previews only selected tags on open and after each toggle', async () => {
+      const popup = await loadPopup({ storedSettings: {
+        ...SETTINGS_WITH_VAULT, defaultTags: ['idea', 'news'], autoSelectFirstTag: true,
+      } });
+      await popup.init();
+      const preview = document.querySelector('#fm-tags-value')!;
+      expect(preview.textContent).toBe('idea');
+      document.querySelector<HTMLElement>('.tag-pill')!.click();
+      expect(preview.textContent).toBe('—');
+      document.querySelectorAll<HTMLElement>('.tag-pill')[1].click();
+      expect(preview.textContent).toBe('news');
+    });
+
+    it('keeps a domain tag unchecked across redraws and reopening the draft', async () => {
+      const storedSettings = { ...SETTINGS_WITH_VAULT, autoSelectFirstTag: false,
+        domainTagRules: [{ domain: 'example.com', tags: ['example'] }] };
+      const popup = await loadPopup({ storedSettings });
+      await popup.init();
+      const tag = Array.from(document.querySelectorAll<HTMLElement>('.tag-pill')).find(el => el.textContent === 'example')!;
+      tag.click();
+      expect(popup.getCurrentDraft().selectedTags).toEqual([]);
+      expect(document.querySelector('#fm-tags-value')?.textContent).toBe('—');
+      const reopened = await loadPopup({ storedSettings, storedDraft: getLastSavedDraft()! });
+      await reopened.init();
+      expect(reopened.getCurrentDraft().selectedTags).toEqual([]);
+      const restored = Array.from(document.querySelectorAll<HTMLElement>('.tag-pill')).find(el => el.textContent === 'example')!;
+      restored.click();
+      expect(getLastSavedDraft()?.excludedDomainTags).toEqual([]);
+      expect(document.querySelector('#fm-tags-value')?.textContent).toBe('example');
     });
 
     it('auto-selects tags from matching domain rules', async () => {
