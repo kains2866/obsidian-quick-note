@@ -1,5 +1,5 @@
 import { t } from '../shared/i18n.js';
-import { removeDraft } from '../shared/storage.js';
+import { clearDraft } from '../shared/storage.js';
 import { CONTEXT_MENU_ITEM_ID, EXTENSION_NAME } from '../shared/constants.js';
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -27,12 +27,12 @@ chrome.contextMenus.onClicked.addListener((info) => {
 });
 
 chrome.tabs.onRemoved.addListener(async (tabId) => {
-  await removeDraft(tabId);
+  await clearDraft(tabId);
 });
 
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   if (changeInfo.status === 'loading' && tab.url?.startsWith('http')) {
-    await removeDraft(tabId);
+    await clearDraft(tabId);
   }
 });
 
@@ -56,13 +56,11 @@ export function downloadMarkdownFile(filename: string, content: string): Promise
   });
 }
 
-export async function openObsidianUrl(url: string): Promise<void> {
-  const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-  const currentTab = tabs[0];
-  if (!currentTab?.id) {
+export async function openObsidianUrl(tabId: number, url: string): Promise<void> {
+  if (!Number.isInteger(tabId) || tabId < 0) {
     throw new Error(t('cannotGetCurrentTab'));
   }
-  await chrome.tabs.update(currentTab.id, { url });
+  await chrome.tabs.update(tabId, { url });
 }
 
 chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
@@ -73,7 +71,7 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     return true;
   }
   if (request.type === 'OPEN_OBSIDIAN_URL') {
-    openObsidianUrl(request.url)
+    openObsidianUrl(request.tabId, request.url)
       .then(() => sendResponse({ ok: true }))
       .catch((err) => sendResponse({ ok: false, error: (err as Error).message }));
     return true;

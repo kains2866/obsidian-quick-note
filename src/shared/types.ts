@@ -50,6 +50,11 @@ export interface PageInfo {
   videoProgress?: VideoProgress | null;
 }
 
+export interface MarkdownNote {
+  filename: string;
+  content: string;
+}
+
 export interface SaveResult {
   success: boolean;
   error?: string;

@@ -5,8 +5,6 @@ import {
   getDraft,
   setDraft,
   clearDraft,
-  removeDraft,
-  getAllDrafts,
 } from '../../src/shared/storage.js';
 import { DEFAULT_SETTINGS, DEFAULT_DRAFT, STORAGE_KEYS } from '../../src/shared/constants.js';
 
@@ -71,6 +69,16 @@ describe('storage', () => {
     expect(draft2.content).toBe('tab 2');
   });
 
+  it('preserves both drafts when two tabs save concurrently', async () => {
+    await Promise.all([
+      setDraft(1, { ...DEFAULT_DRAFT, content: 'tab 1' }),
+      setDraft(2, { ...DEFAULT_DRAFT, content: 'tab 2' }),
+    ]);
+
+    expect((await getDraft(1)).content).toBe('tab 1');
+    expect((await getDraft(2)).content).toBe('tab 2');
+  });
+
   it('clears draft for a specific tabId', async () => {
     await setDraft(1, { ...DEFAULT_DRAFT, content: 'hello' });
     await setDraft(2, { ...DEFAULT_DRAFT, content: 'world' });
@@ -83,38 +91,26 @@ describe('storage', () => {
     expect(draft2.content).toBe('world');
   });
 
-  it('removeDraft is an alias for clearDraft', async () => {
-    await setDraft(1, { ...DEFAULT_DRAFT, content: 'hello' });
-    await removeDraft(1);
-    const draft = await getDraft(1);
-    expect(draft).toEqual(DEFAULT_DRAFT);
+  it('keeps legacy drafts readable until the tab saves or clears them', async () => {
+    mockStorage[STORAGE_KEYS.drafts] = { 1: { content: 'old 1' }, 2: { content: 'old 2' } };
+    expect((await getDraft(1)).content).toBe('old 1');
+
+    await setDraft(1, { ...DEFAULT_DRAFT, content: 'new 1' });
+    expect((await getDraft(1)).content).toBe('new 1');
+
+    await clearDraft(1);
+    expect(await getDraft(1)).toEqual(DEFAULT_DRAFT);
+    expect((await getDraft(2)).content).toBe('old 2');
   });
 
-  it('returns all drafts', async () => {
-    await setDraft(1, { ...DEFAULT_DRAFT, content: 'a' });
-    await setDraft(2, { ...DEFAULT_DRAFT, content: 'b' });
-    const drafts = await getAllDrafts();
-    expect(drafts[1].content).toBe('a');
-    expect(drafts[2].content).toBe('b');
-  });
+  it('keeps another tab’s new draft when a tab is cleared concurrently', async () => {
+    await setDraft(1, { ...DEFAULT_DRAFT, content: 'tab 1' });
+    await Promise.all([
+      clearDraft(1),
+      setDraft(2, { ...DEFAULT_DRAFT, content: 'tab 2' }),
+    ]);
 
-  it('creates drafts object when setting the first draft', async () => {
-    const draft = await getDraft(1);
-    expect(draft).toEqual(DEFAULT_DRAFT);
-
-    await setDraft(1, { ...DEFAULT_DRAFT, content: 'first' });
-    const drafts = await getAllDrafts();
-    expect(drafts[1].content).toBe('first');
-  });
-
-  it('uses immutable updates when setting a draft', async () => {
-    await setDraft(1, { ...DEFAULT_DRAFT, content: 'first' });
-    const firstSnapshot = await getAllDrafts();
-    await setDraft(2, { ...DEFAULT_DRAFT, content: 'second' });
-    const secondSnapshot = await getAllDrafts();
-
-    expect(firstSnapshot[1].content).toBe('first');
-    expect(secondSnapshot[1].content).toBe('first');
-    expect(secondSnapshot[2].content).toBe('second');
+    expect(await getDraft(1)).toEqual(DEFAULT_DRAFT);
+    expect((await getDraft(2)).content).toBe('tab 2');
   });
 });

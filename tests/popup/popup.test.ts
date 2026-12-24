@@ -53,10 +53,12 @@ const POPUP_HTML = `
     <textarea id="editor" placeholder="输入 Markdown..."></textarea>
     <div class="footer">
       <span id="char-count">0 字符</span>
-      <button id="save-btn">保存到 Obsidian</button>
+      <button id="download-btn" disabled>Download Markdown</button>
+      <button id="save-btn" disabled>保存到 Obsidian</button>
       <a href="../options/options.html" target="_blank" id="open-options">设置</a>
     </div>
     <div id="status"></div>
+    <button id="download-backup-btn" hidden>Download latest handoff backup</button>
   </div>
 `;
 
@@ -83,6 +85,7 @@ function renderPopup(): void {
 function chromeMock(overrides: {
   storedSettings?: ExtensionSettings;
   storedDrafts?: Record<number, Draft>;
+  lastHandoff?: { filename: string; content: string };
   activeTabId?: number | undefined;
   pageInfo?: PageInfo;
   sendMessage?: Mock;
@@ -94,6 +97,9 @@ function chromeMock(overrides: {
   }
   if (overrides.storedDrafts !== undefined) {
     mockStorage[STORAGE_KEYS.drafts] = overrides.storedDrafts;
+  }
+  if (overrides.lastHandoff) {
+    mockStorage[STORAGE_KEYS.lastHandoff] = overrides.lastHandoff;
   }
 
   const activeTabId = overrides.activeTabId;
@@ -156,6 +162,7 @@ function chromeMock(overrides: {
 async function loadPopup(overrides: {
   storedSettings?: ExtensionSettings;
   storedDraft?: Draft;
+  lastHandoff?: { filename: string; content: string };
   activeTabId?: number;
   pageInfo?: PageInfo;
   sendMessage?: Mock;
@@ -170,25 +177,16 @@ async function loadPopup(overrides: {
 }
 
 function getLastSavedDraft(tabId: number = 1): Draft | undefined {
+  const key = `${STORAGE_KEYS.draftPrefix}${tabId}`;
   const calls = (chrome.storage.local.set as Mock).mock.calls;
-  for (let i = calls.length - 1; i >= 0; i--) {
-    const drafts = calls[i][0][STORAGE_KEYS.drafts] as Record<number, Draft> | undefined;
-    if (drafts && drafts[tabId] !== undefined) {
-      return drafts[tabId];
-    }
-  }
-  return undefined;
+  return [...calls].reverse().find(([items]) => key in items)?.[0][key] ?? undefined;
 }
 
 function wasDraftCleared(tabId: number = 1): boolean {
-  const calls = (chrome.storage.local.set as Mock).mock.calls;
-  for (let i = calls.length - 1; i >= 0; i--) {
-    const drafts = calls[i][0][STORAGE_KEYS.drafts] as Record<number, Draft> | undefined;
-    if (drafts && !(tabId in drafts)) {
-      return true;
-    }
-  }
-  return false;
+  const key = `${STORAGE_KEYS.draftPrefix}${tabId}`;
+  const removals = (chrome.storage.local.remove as Mock).mock.calls;
+  const writes = (chrome.storage.local.set as Mock).mock.calls;
+  return removals.some(([removed]) => removed === key) || writes.some(([items]) => items[key] === null);
 }
 
 describe('popup', () => {
@@ -751,6 +749,38 @@ describe('popup', () => {
     });
   });
 
+  describe('Markdown downloads', () => {
+    it('downloads the current Markdown with frontmatter without a configured vault', async () => {
+      const { init } = await loadPopup({ storedSettings: DEFAULT_SETTINGS });
+      await init();
+      const editor = document.getElementById('editor') as HTMLTextAreaElement;
+      editor.value = 'Download this draft';
+      (document.getElementById('download-btn') as HTMLButtonElement).click();
+
+      expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
+        type: 'DOWNLOAD_NOTE',
+        filename: 'Example Page.md',
+        content: expect.stringMatching(/^---\ntitle: "Example Page"[\s\S]+Download this draft$/),
+      });
+      expect(editor.value).toBe('Download this draft');
+      await vi.waitFor(() => expect(document.getElementById('status')?.textContent).toBe(t('downloadStarted')));
+    });
+
+    it('downloads the latest handoff backup after opening a different tab', async () => {
+      const lastHandoff = { filename: 'Recovered note.md', content: 'Previously sent note' };
+      const { init } = await loadPopup({ lastHandoff, activeTabId: 2 });
+      await init();
+      const backupButton = document.getElementById('download-backup-btn') as HTMLButtonElement;
+      expect(backupButton.hidden).toBe(false);
+      backupButton.click();
+
+      await vi.waitFor(() => expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
+        type: 'DOWNLOAD_NOTE', ...lastHandoff,
+      }));
+      expect((document.getElementById('editor') as HTMLTextAreaElement).value).toBe('');
+    });
+  });
+
   describe('handleSave', () => {
     it('saves only selected tags to frontmatter', async () => {
       const sendMessage = vi.fn((message: { type: string }) => {
@@ -882,9 +912,59 @@ describe('popup', () => {
       expect(openMessage.url).toContain('vault=MyVault');
 
       const status = document.getElementById('status') as HTMLDivElement;
-      expect(status.textContent).toBe(t('savedToObsidian'));
-      expect(status.className).toBe('success');
+      expect(status.textContent).toMatch(/requested to open Obsidian/i);
+      expect(status.textContent).toMatch(/confirm/i);
+      expect(chrome.storage.local.set).toHaveBeenCalledWith({
+        'oqn:lastHandoff': { filename: 'Example Page.md', content: expect.stringContaining('my note') },
+      });
+      const backupWrite = (chrome.storage.local.set as Mock).mock.calls.findIndex(
+        ([items]) => 'oqn:lastHandoff' in items,
+      );
+      expect((chrome.storage.local.set as Mock).mock.invocationCallOrder[backupWrite])
+        .toBeLessThan(sendMessage.mock.invocationCallOrder[0]);
       expect(wasDraftCleared(1)).toBe(true);
+    });
+
+    it('keeps edits made while the browser is opening Obsidian', async () => {
+      let finishHandoff!: (result: { ok: boolean }) => void;
+      const handoff = new Promise<{ ok: boolean }>((resolve) => { finishHandoff = resolve; });
+      const sendMessage = vi.fn(() => handoff);
+      const { init, handleSave } = await loadPopup({ storedSettings: SETTINGS_WITH_VAULT, sendMessage });
+      await init();
+      const editor = document.getElementById('editor') as HTMLTextAreaElement;
+      editor.value = 'The submitted note';
+      const pending = handleSave();
+      await vi.waitFor(() => expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({
+        type: 'OPEN_OBSIDIAN_URL', tabId: 1,
+      })));
+
+      editor.value = 'A later edit';
+      editor.dispatchEvent(new Event('input'));
+      finishHandoff({ ok: true });
+      await pending;
+
+      expect(editor.value).toBe('A later edit');
+      expect(getLastSavedDraft()?.content).toBe('A later edit');
+      expect(wasDraftCleared()).toBe(false);
+    });
+
+    it('downloads the note and keeps the draft if the handoff backup cannot be written', async () => {
+      const { init, handleSave } = await loadPopup({ storedSettings: SETTINGS_WITH_VAULT });
+      await init();
+      const editor = document.getElementById('editor') as HTMLTextAreaElement;
+      editor.value = 'Keep this note';
+      (chrome.storage.local.set as Mock).mockRejectedValueOnce(new Error('Storage quota exceeded'));
+
+      await handleSave();
+
+      expect(chrome.runtime.sendMessage).toHaveBeenCalledTimes(1);
+      expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
+        type: 'DOWNLOAD_NOTE',
+        filename: 'Example Page.md',
+        content: expect.stringContaining('Keep this note'),
+      });
+      expect(editor.value).toBe('Keep this note');
+      expect(wasDraftCleared()).toBe(false);
     });
 
     it('falls back to content in URL when clipboard fails', async () => {
@@ -923,7 +1003,7 @@ describe('popup', () => {
       expect(openMessage.url).toContain('content=');
 
       const status = document.getElementById('status') as HTMLDivElement;
-      expect(status.textContent).toBe(t('savedToObsidian'));
+      expect(status.textContent).toBe(t('sentToObsidian'));
     });
 
     it('shows an error and triggers DOWNLOAD_NOTE fallback on failure', async () => {

@@ -1,5 +1,5 @@
-import { getSettings, getAllDrafts, clearDraft } from '../shared/storage.js';
-import { DEFAULT_DRAFT, STORAGE_KEYS, EXTENSION_NAME } from '../shared/constants.js';
+import { getSettings, getDraft, setDraft, clearDraft, getLastHandoff, setLastHandoff } from '../shared/storage.js';
+import { DEFAULT_DRAFT, EXTENSION_NAME } from '../shared/constants.js';
 import { mergeSelectedText } from '../shared/draft-utils.js';
 import { applyTheme } from '../shared/theme-utils.js';
 import {
@@ -8,9 +8,10 @@ import {
   buildNoteContent,
   resolveNotePath,
   formatFrontmatterDate,
+  sanitizeFileName,
 } from '../shared/templates.js';
 import { getLanguage, t, localizePage, localizePlaceholders } from '../shared/i18n.js';
-import type { PageInfo, Draft, ExtensionSettings, FrontmatterKey, VideoProgress } from '../shared/types.js';
+import type { PageInfo, Draft, ExtensionSettings, FrontmatterKey, VideoProgress, MarkdownNote } from '../shared/types.js';
 
 document.documentElement.lang = getLanguage();
 document.title = EXTENSION_NAME;
@@ -52,6 +53,8 @@ const targetFolderInput = document.getElementById('target-folder-input') as HTML
 const targetFilenameInput = document.getElementById('target-filename-input') as HTMLInputElement;
 const charCountEl = document.getElementById('char-count') as HTMLSpanElement;
 const saveBtn = document.getElementById('save-btn') as HTMLButtonElement;
+const downloadBtn = document.getElementById('download-btn') as HTMLButtonElement;
+const downloadBackupBtn = document.getElementById('download-backup-btn') as HTMLButtonElement;
 const statusEl = document.getElementById('status') as HTMLDivElement;
 const tagBar = document.getElementById('tag-bar') as HTMLDivElement;
 const tagList = document.getElementById('tag-list') as HTMLDivElement;
@@ -108,14 +111,19 @@ let pageInfo: PageInfo = {
 };
 let draft: Draft = { content: '', includeUrl: false, includeTitle: false, targetFolder: '', targetFilename: '' };
 let currentTabId: number | undefined;
-let allDrafts: Record<number, Draft> = {};
 
 export async function init(): Promise<void> {
-  settings = await getSettings();
+  const [storedSettings, [tab], lastHandoff] = await Promise.all([
+    getSettings(),
+    chrome.tabs.query({ active: true, currentWindow: true }),
+    getLastHandoff().catch(() => undefined),
+  ]);
+  settings = storedSettings;
   applyTheme(settings.theme);
-  allDrafts = await getAllDrafts();
+  localizePage();
+  localizePlaceholders();
+  downloadBackupBtn.hidden = !lastHandoff;
 
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   currentTabId = tab?.id;
 
   if (!currentTabId) {
@@ -124,7 +132,7 @@ export async function init(): Promise<void> {
     return;
   }
 
-  draft = { ...DEFAULT_DRAFT, ...(allDrafts[currentTabId] ?? {}) };
+  draft = await getDraft(currentTabId);
 
   if (currentTabId) {
     try {
@@ -161,11 +169,9 @@ export async function init(): Promise<void> {
   autoResizeTextarea();
   renderFrontmatter();
   renderTagBar();
-  localizePage();
-  localizePlaceholders();
+  saveBtn.disabled = false;
+  downloadBtn.disabled = false;
 
-  // Persist the initial state immediately so it survives if the user closes the
-  // popup before init() finishes or without typing anything.
   saveDraft();
 }
 
@@ -466,33 +472,56 @@ export function autoResizeTextarea(): void {
 export function saveDraft(): void {
   if (!currentTabId || typeof chrome === 'undefined') return;
   draft = getCurrentDraft();
-  allDrafts = { ...allDrafts, [currentTabId]: draft };
-  chrome.storage.local.set({ [STORAGE_KEYS.drafts]: allDrafts });
+  void setDraft(currentTabId, draft).catch(() => setStatus(t('draftWriteFailed'), 'error'));
 }
 
-async function triggerFallback(filename: string, content: string, errorMessage: string): Promise<void> {
-  statusEl.textContent = t('saveFailedDownloading', { error: errorMessage });
-  statusEl.className = 'error';
+function setStatus(message: string, state = ''): void {
+  statusEl.textContent = message;
+  statusEl.className = state;
+}
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : t('unknownError');
+}
+
+function getCurrentNote(): MarkdownNote & { path: string } {
+  const currentDraft = getCurrentDraft();
+  const date = new Date();
+  const folder = currentDraft.targetFolder || getComputedFolder(date);
+  const filename = currentDraft.targetFilename || getComputedFilename(date);
+  return {
+    path: resolveNotePath(folder, filename),
+    filename: `${sanitizeFileName(filename)}.md`,
+    content: buildNoteContent(editor.value, pageInfo, currentDraft, settings, date),
+  };
+}
+
+async function downloadNote({ filename, content }: MarkdownNote): Promise<void> {
+  const result = await chrome.runtime.sendMessage({ type: 'DOWNLOAD_NOTE', filename, content });
+  if (!result?.ok) throw new Error(result?.error ?? t('unknownError'));
+}
+
+async function handleDownload(useBackup: boolean): Promise<void> {
   try {
-    const downloadResult = await chrome.runtime.sendMessage({
-      type: 'DOWNLOAD_NOTE',
-      filename: filename + '.md',
-      content,
-    });
-    if (downloadResult?.ok) {
-      statusEl.textContent = t('saveFailedDownloaded', { error: errorMessage });
-    } else {
-      statusEl.textContent = t('saveFailedDownloadFailed', {
-        error: errorMessage,
-        downloadError: downloadResult?.error ?? t('unknownError'),
-      });
+    const note = useBackup ? await getLastHandoff() : getCurrentNote();
+    if (!note) {
+      downloadBackupBtn.hidden = true;
+      return;
     }
-  } catch (downloadErr) {
-    const downloadMessage = downloadErr instanceof Error ? downloadErr.message : t('unknownError');
-    statusEl.textContent = t('saveFailedDownloadFailed', {
-      error: errorMessage,
-      downloadError: downloadMessage,
-    });
+    await downloadNote(note);
+    setStatus(t('downloadStarted'), 'success');
+  } catch (error) {
+    setStatus(t('downloadFailed', { error: getErrorMessage(error) }), 'error');
+  }
+}
+
+async function triggerFallback(note: MarkdownNote, error: string): Promise<void> {
+  setStatus(t('saveFailedDownloading', { error }), 'error');
+  try {
+    await downloadNote(note);
+    setStatus(t('saveFailedDownloaded', { error }), 'error');
+  } catch (downloadError) {
+    setStatus(t('saveFailedDownloadFailed', { error, downloadError: getErrorMessage(downloadError) }), 'error');
   }
 }
 
@@ -544,44 +573,47 @@ export async function handleSave(): Promise<void> {
     }
   }
 
-  statusEl.textContent = t('saving');
-  statusEl.className = '';
+  if (saveBtn.disabled) return;
+  saveBtn.disabled = true;
+  setStatus(t('saving'));
 
-  const currentDraft = getCurrentDraft();
-  const date = new Date();
-  const folder = currentDraft.targetFolder || getComputedFolder(date);
-  const filename = currentDraft.targetFilename || getComputedFilename(date);
-  const path = resolveNotePath(folder, filename);
-  const content = buildNoteContent(editor.value, pageInfo, currentDraft, settings, date);
-  const fileWithoutExt = path.replace(/\.md$/, '');
-
-  const clipboardSuccess = await copyToClipboard(currentTabId, content);
-  const obsidianUrl = buildObsidianUrl(settings.vaultName, fileWithoutExt, clipboardSuccess, content);
+  const tabId = currentTabId;
+  const submittedDraft = draft;
+  const { path, ...note } = getCurrentNote();
 
   try {
-    const result = await chrome.runtime.sendMessage({
-      type: 'OPEN_OBSIDIAN_URL',
-      url: obsidianUrl,
-    });
-
-    if (result?.ok) {
-      await clearDraft(currentTabId);
-      editor.value = '';
-      // Fully reset to the default draft so the next popup shows the default title-based filename.
-      draft = { ...DEFAULT_DRAFT };
-      allDrafts = { ...allDrafts };
-      delete allDrafts[currentTabId];
-      toggleTitle.checked = draft.includeTitle;
-      toggleUrl.checked = draft.includeTitle ? false : draft.includeUrl;
-      statusEl.textContent = t('savedToObsidian');
-      statusEl.className = 'success';
-      updateTargetPath();
-    } else {
-      await triggerFallback(filename, content, result?.error ?? t('unknownError'));
+    try {
+      await setLastHandoff(note);
+      downloadBackupBtn.hidden = false;
+      const clipboardSuccess = await copyToClipboard(tabId, note.content);
+      const obsidianUrl = buildObsidianUrl(settings.vaultName, path.replace(/\.md$/, ''), clipboardSuccess, note.content);
+      const result = await chrome.runtime.sendMessage({ type: 'OPEN_OBSIDIAN_URL', tabId, url: obsidianUrl });
+      if (!result?.ok) throw new Error(result?.error ?? t('unknownError'));
+    } catch (error) {
+      await triggerFallback(note, getErrorMessage(error));
+      return;
     }
-  } catch (err) {
-    const message = err instanceof Error ? err.message : t('messageChannelFailed');
-    await triggerFallback(filename, content, message);
+
+    setStatus(t('sentToObsidian'));
+    if (draft !== submittedDraft) return;
+
+    const cleared = await clearDraft(tabId).then(() => true, () => false);
+    if (draft !== submittedDraft) {
+      // A newer edit may have happened while clearing the submitted draft.
+      saveDraft();
+    } else if (cleared) {
+      editor.value = '';
+      draft = { ...DEFAULT_DRAFT };
+      toggleTitle.checked = draft.includeTitle;
+      toggleUrl.checked = draft.includeUrl;
+      updateTargetPath();
+      updateCharCount();
+      autoResizeTextarea();
+      renderTagBar();
+      renderFrontmatter();
+    }
+  } finally {
+    saveBtn.disabled = false;
   }
 }
 
@@ -654,15 +686,11 @@ toggleUrl.addEventListener('change', () => {
   saveDraft();
 });
 saveBtn.addEventListener('click', handleSave);
+downloadBtn.addEventListener('click', () => void handleDownload(false));
+downloadBackupBtn.addEventListener('click', () => void handleDownload(true));
 targetPathEl.addEventListener('click', toggleTargetEdit);
 targetFolderInput.addEventListener('input', handleTargetFolderInput);
 targetFilenameInput.addEventListener('input', handleTargetFilenameInput);
-
-// Defensive save before the popup closes so the latest draft is persisted even if
-// an async input handler was interrupted.
-window.addEventListener('beforeunload', () => {
-  saveDraft();
-});
 
 frontmatterHeader.addEventListener('click', toggleFrontmatterBody);
 

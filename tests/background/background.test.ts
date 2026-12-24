@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const mockDownload = vi.fn();
 const mockTabsUpdate = vi.fn();
-const mockTabsQuery = vi.fn();
 const mockStorageSet = vi.fn();
 const mockStorageGet = vi.fn();
 const mockStorageRemove = vi.fn();
@@ -13,7 +12,6 @@ beforeEach(() => {
   vi.stubGlobal('navigator', { ...navigator, language: 'en-US' });
   mockDownload.mockReset();
   mockTabsUpdate.mockReset();
-  mockTabsQuery.mockReset();
   mockStorageSet.mockReset();
   mockStorageGet.mockReset();
   mockStorageRemove.mockReset();
@@ -55,7 +53,6 @@ async function loadBackground(initialStorage: Record<string, unknown> = {}) {
     },
     tabs: {
       update: mockTabsUpdate,
-      query: mockTabsQuery,
       onRemoved: {
         addListener: mockTabsOnRemovedAddListener,
       },
@@ -95,21 +92,20 @@ describe('background', () => {
     );
   });
 
-  it('opens Obsidian URL in current tab', async () => {
+  it('opens the Obsidian URL from the tab that prepared the note', async () => {
     const { openObsidianUrl } = await loadBackground();
-    mockTabsQuery.mockResolvedValue([{ id: 7, url: 'https://example.com' }]);
     mockTabsUpdate.mockResolvedValue({});
 
-    await openObsidianUrl('obsidian://new?file=note');
+    await openObsidianUrl(7, 'obsidian://new?file=note');
 
     expect(mockTabsUpdate).toHaveBeenCalledWith(7, { url: 'obsidian://new?file=note' });
   });
 
-  it('throws when no active tab is found', async () => {
+  it('rejects an invalid tab without attempting navigation', async () => {
     const { openObsidianUrl } = await loadBackground();
-    mockTabsQuery.mockResolvedValue([]);
 
-    await expect(openObsidianUrl('obsidian://new?file=note')).rejects.toThrow('Cannot get current tab');
+    await expect(openObsidianUrl(-1, 'obsidian://new?file=note')).rejects.toThrow('Cannot get current tab');
+    expect(mockTabsUpdate).not.toHaveBeenCalled();
   });
 
   it('handles OPEN_OBSIDIAN_URL message', async () => {
@@ -117,11 +113,10 @@ describe('background', () => {
     const addListener = (chrome.runtime.onMessage.addListener as ReturnType<typeof vi.fn>);
     const listener = addListener.mock.calls[0][0];
     const sendResponse = vi.fn();
-    mockTabsQuery.mockResolvedValue([{ id: 7, url: 'https://example.com' }]);
     mockTabsUpdate.mockResolvedValue({});
 
     const handled = listener(
-      { type: 'OPEN_OBSIDIAN_URL', url: 'obsidian://new?file=note' },
+      { type: 'OPEN_OBSIDIAN_URL', tabId: 7, url: 'obsidian://new?file=note' },
       {},
       sendResponse,
     );
@@ -181,26 +176,28 @@ describe('background', () => {
 
   it('removes draft when tab is closed', async () => {
     const initialStorage = {
-      'oqn:drafts': { 1: { content: 'tab 1' }, 2: { content: 'tab 2' } },
+      'oqn:draft:1': { content: 'tab 1' },
+      'oqn:draft:2': { content: 'tab 2' },
     };
     await loadBackground(initialStorage);
 
     const removedListener = mockTabsOnRemovedAddListener.mock.calls[0][0];
     await removedListener(1);
 
-    expect(mockStorageSet).toHaveBeenCalledWith({ 'oqn:drafts': { 2: { content: 'tab 2' } } });
+    expect(mockStorageRemove.mock.calls).toEqual([['oqn:draft:1']]);
   });
 
   it('removes draft when tab starts loading an http page', async () => {
     const initialStorage = {
-      'oqn:drafts': { 1: { content: 'tab 1' }, 2: { content: 'tab 2' } },
+      'oqn:draft:1': { content: 'tab 1' },
+      'oqn:draft:2': { content: 'tab 2' },
     };
     await loadBackground(initialStorage);
 
     const updatedListener = mockTabsOnUpdatedAddListener.mock.calls[0][0];
     await updatedListener(1, { status: 'loading' }, { url: 'https://example.com' });
 
-    expect(mockStorageSet).toHaveBeenCalledWith({ 'oqn:drafts': { 2: { content: 'tab 2' } } });
+    expect(mockStorageRemove.mock.calls).toEqual([['oqn:draft:1']]);
   });
 
   it('does not remove draft when tab url is undefined', async () => {
@@ -213,6 +210,7 @@ describe('background', () => {
     await updatedListener(1, { status: 'loading' }, {});
 
     expect(mockStorageSet).not.toHaveBeenCalled();
+    expect(mockStorageRemove).not.toHaveBeenCalled();
   });
 
   it('does not remove draft when tab loads a non-http url', async () => {
@@ -225,5 +223,6 @@ describe('background', () => {
     await updatedListener(1, { status: 'loading' }, { url: 'chrome-extension://mock/page.html' });
 
     expect(mockStorageSet).not.toHaveBeenCalled();
+    expect(mockStorageRemove).not.toHaveBeenCalled();
   });
 });
